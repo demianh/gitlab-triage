@@ -6,7 +6,7 @@
 					<div class="username">
 						<img :src="user.avatar_url" class="avatar"/>
 						{{user.name}}
-						<span v-if="weightPerPerson[user.id]" class="badge badge-primary float-right">{{weightPerPerson[user.id]}}</span>
+						<span v-if="issueCountPerPerson[user.id]" class="badge badge-primary float-right">{{issueCountPerPerson[user.id]}}</span>
 					</div>
 					<div class="list">
 						<template v-for="(issue, index) in issues">
@@ -18,6 +18,7 @@
 								</span>
 								<a @click="unassignIssue(index)" class="float-right">&#10005;</a>
 								<span class="badge badge-secondary float-right mr-1">{{issue.weight}}</span>
+								<span v-for="label in prioLabels(issue)" :key="label.title" class="badge float-right mr-1 prio" :style="{backgroundColor: label.color}">{{label.title}}</span>
 								{{issue.title}}
 							</div>
 						</template>
@@ -32,11 +33,18 @@
 	import { computed } from 'vue';
 	import axios from 'axios';
 	import useStore from '@/useStore'
+	import IIssue from '@/interfaces/IIssue';
 
 	const issues = computed(() => useStore.state.issues);
 	const users = computed(() => useStore.state.users);
 	const project = computed(() => useStore.state.project);
-	const weightPerPerson = computed(() => useStore.weightPerPerson.value);
+	const issueCountPerPerson = computed(() => useStore.issueCountPerPerson.value);
+
+	const PRIO_LABELS = ['Prio 1', 'Prio 2', 'Prio 3'];
+
+	function prioLabels(issue: IIssue) {
+		return issue.labels?.nodes.filter(label => PRIO_LABELS.includes(label.title)) || [];
+	}
 
 	function hasIssues(userId: number): boolean {
 		return issues.value.some(issue => issue.assignees.nodes?.length > 0 && issue.assignees.nodes.some(assignee => idFromGid(assignee.id) === userId));
@@ -64,7 +72,7 @@
 		// remove Prio Labels when unassigning
 		if (selectedIssue.labels) {
 			postData.labels = selectedIssue.labels.nodes
-				.filter(label => label.title !== 'Prio 1' && label.title !== 'Prio 2' && label.title !== 'Prio 3')
+				.filter(label => !PRIO_LABELS.includes(label.title))
 				.map(label => label.title);
 		}
 
@@ -83,6 +91,10 @@
 	.username {
 		font-weight: bold;
 		margin-bottom: 10px;
+	}
+
+	.prio {
+		color: #fff;
 	}
 
 	.issue {

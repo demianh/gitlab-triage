@@ -77,26 +77,15 @@ function idFromGid(gid: string): number {
 }
 
 // Getter equivalent (use computed)
-const weightPerPerson = computed(() => {
-	const weights: {[userId: number]: number } = {}
-	if (state.issues) {
-		state.issues.forEach(issue => {
-			if (issue.weight) {
-				if (issue.assignees && issue.assignees.nodes && issue.assignees.nodes.length > 0) {
-					issue.assignees.nodes.forEach(assignee => {
-						const userId = idFromGid(assignee.id)
-						let weight = issue.weight || 0;
-						if (weights[userId]) {
-							weights[userId] += weight
-						} else {
-							weights[userId] = weight
-						}
-					})
-				}
-			}
+const issueCountPerPerson = computed(() => {
+	const counts: {[userId: number]: number } = {}
+	state.issues.forEach(issue => {
+		issue.assignees?.nodes?.forEach(assignee => {
+			const userId = idFromGid(assignee.id)
+			counts[userId] = (counts[userId] || 0) + 1
 		})
-	}
-	return weights
+	})
+	return counts
 })
 
 // Export everything we need to interact with our “store”
@@ -111,5 +100,5 @@ export default {
 	setSelectedIssueIndex,
 	setIssue,
 	setIssueByIid,
-	weightPerPerson
+	issueCountPerPerson
 }

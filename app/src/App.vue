@@ -39,7 +39,7 @@
 								<img :src="user.avatar_url" class="avatar mr-1"/>
 								<span class="username">
 									{{user.name}}
-									<span v-if="weightPerPerson[user.id]" class="badge badge-light">{{weightPerPerson[user.id]}}</span>
+									<span v-if="issueCountPerPerson[user.id]" class="badge badge-light">{{issueCountPerPerson[user.id]}}</span>
 								</span>
 							</button>
 						&nbsp;
@@ -226,7 +226,7 @@
 		return null;
 	});
 
-	const weightPerPerson = computed(() => useStore.weightPerPerson.value);
+	const issueCountPerPerson = computed(() => useStore.issueCountPerPerson.value);
 
 	function previousIssue() {
 		animation.value = 'back';
