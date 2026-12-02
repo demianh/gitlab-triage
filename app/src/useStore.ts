@@ -4,6 +4,7 @@ import IIssue from '@/interfaces/IIssue';
 import IUser from '@/interfaces/IUser';
 import { FilterContext, FilterState } from '@/filters/types';
 import { applyFilters, startFilterState } from '@/filters';
+import { SortState, sortIssues, startSortState } from '@/filters/sort';
 import { idFromGid } from '@/utils/idFromGid';
 
 // State (reactive)
@@ -16,6 +17,7 @@ const state: UnwrapNestedRefs<{
 	selectedMilestone: number;
 	selectedIssueIid: number | null;
 	filterState: FilterState;
+	sortState: SortState;
 	API_PATH: string
 }> = reactive({
 	labels: {},
@@ -26,6 +28,7 @@ const state: UnwrapNestedRefs<{
 	selectedMilestone: 0,
 	selectedIssueIid: null,
 	filterState: startFilterState(),
+	sortState: startSortState(),
 	API_PATH: import.meta.env.VITE_APP_API_PATH || 'http://localhost/projects/gitlab-triage/backend/api.php',
 })
 
@@ -39,8 +42,8 @@ const filterContext = computed<FilterContext>(() => ({
 	targetMilestoneTitle: targetMilestoneTitle.value,
 }));
 
-// Gilt für alle Ansichten: Triage, Suche, Liste, Print
-const filteredIssues = computed(() => applyFilters(state.issues, state.filterState));
+// Gilt für alle Ansichten: Triage, Suche, Liste, Print. Gefiltert und sortiert.
+const filteredIssues = computed(() => sortIssues(applyFilters(state.issues, state.filterState), state.sortState));
 
 // Zählt wie bisher Issues im Target Milestone und ohne Milestone
 // (früher die vom Server geladene Menge, jetzt werden alle offenen Issues geladen)
@@ -91,6 +94,12 @@ function setFilterState(value: FilterState) {
 	state.filterState = value
 }
 
+// Nach dem Umsortieren beginnt die Triage beim ersten Issue der neuen Reihenfolge
+function setSortState(value: SortState) {
+	state.sortState = value
+	state.selectedIssueIid = filteredIssues.value[0]?.iid ?? null
+}
+
 function setIssue(index: number, value: IIssue): void {
 	state.issues[index] = value
 }
@@ -136,6 +145,7 @@ export default {
 	setSelectedMilestone,
 	setSelectedIssueIid,
 	setFilterState,
+	setSortState,
 	setIssue,
 	setIssueByIid,
 	issueCountPerPerson,

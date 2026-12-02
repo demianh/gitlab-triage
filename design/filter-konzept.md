@@ -25,11 +25,12 @@ Status: **umgesetzt** (`app/src/filters/`, `FilterButton.vue`, `FilterChip.vue`)
 
 ## UI
 
-- **Ort:** Kopfzeile, wo heute das Filter-Select steht: `Target Milestone: [▾] [Filter-Button ▾] [Show List] [🔍]`
+- **Ort:** rechts in der App-Leiste, in allen Ansichten gleich (siehe [views.html](views.html), Variante B). Das Panel klappt nach links auf. Target Milestone steht in der Werkzeugleiste der Triage.
 - **Zugeklappt:** Button im Stil eines Selects. Zeigt die Auswahl als Text (`Ready, Next Release · Unassigned`), dahinter die Trefferzahl als Badge. Leerer Filter → „Alle“. Ist etwas gewählt, ist der Button leicht blau hinterlegt. Zu lange Texte werden mit „…“ gekürzt, der volle Text steht im Tooltip.
 - **Aufgeklappt:** Panel unter dem Button, überlagert die Seite. Pro Gruppe eine Zeile mit Toggle-Chips (Haken + Zahl). Darunter „Weitere“ mit optionalen Filtern. Fuss: „9 von 16 Issues“ + „Fertig“. „Zurücksetzen“ oben rechts, nur wenn etwas gewählt ist.
 - **Änderungen wirken sofort**, ohne „Anwenden“. Schliessen über „Fertig“, Klick daneben oder Esc.
-- **Listenansicht:** gleicher Button, gleicher Zustand. Das Target-Milestone-Select fällt dort weg. Neue Spalte „Unassigned“, nur sichtbar wenn es unassigned Treffer gibt.
+- **Sortierung:** letzte Zeile im Panel, etwas abgesetzt: `Alter · Weight · Zufall` als Einfachauswahl, daneben die Richtung als Link (`⇅ Neueste zuerst`, bei Zufall `⟳ Neu mischen`). Ersetzt „Sort by: …“ im Footer aller Ansichten.
+- **Team, Liste, Drucken:** gleicher Button, gleicher Zustand. In Team neue Spalte „Unassigned“, nur sichtbar wenn es unassigned Treffer gibt. Drucken zeigt die gefilterten Issues als Karten.
 
 ## Verhalten
 
@@ -51,6 +52,10 @@ Status: **umgesetzt** (`app/src/filters/`, `FilterButton.vue`, `FilterChip.vue`)
 | Filterwechsel | aktuelles Issue bleibt, wenn es passt, sonst erstes Treffer-Issue |
 | Issue passt nach Zuweisen/Unassign nicht mehr | automatisch zum nächsten Treffer (am Ende: zum vorherigen). Hinweis „#426 an Anna zugewiesen … ausgeblendet“ mit „Rückgängig“, bis zur nächsten Aktion |
 | Issue passt weiterhin | Ansicht bleibt stehen (wie heute) |
+| Sortierung | Alter (iid), Weight (ohne Weight = 0, bei Gleichstand neueste zuerst), Zufall (stabil pro Mischvorgang). Neue Wahl beginnt absteigend, Klick auf die aktive oder auf den Richtungs-Link dreht um bzw. mischt neu |
+| Start-Sortierung | Alter, neueste zuerst (= Reihenfolge vom Server) |
+| Nach dem Umsortieren | Triage beginnt beim ersten Issue der neuen Reihenfolge |
+| Sortierung und „Zurücksetzen“ | Zurücksetzen betrifft nur die Filter |
 | Zähler an Personen-Buttons | Issues im Target Milestone oder ohne Milestone, also dieselbe Menge, die früher vom Server geladen wurde |
 
 ## Filtern im Browser
@@ -108,7 +113,7 @@ export function summarize(state: FilterState, issues: IIssue[], ctx: FilterConte
 
 | Datei | Änderung |
 |---|---|
-| `src/filters/*` | neu: Typen, Registry, Definitionen |
+| `src/filters/*` | neu: Typen, Registry, Definitionen; `sort.ts` für die Sortierung |
 | `src/components/FilterButton.vue` | neu, ersetzt `StatusFilter.vue`: Button + Panel. Props: `modelValue: FilterState`, `issues` |
 | `src/components/FilterChip.vue` | neu: Toggle-Chip mit Haken und Zähler |
 | `src/useStore.ts` | `filterState`, `filteredIssues` (computed), `selectedIssueIid` statt `selectedIssueIndex`, `issueCountPerPerson` auf Target Milestone einschränken |
@@ -129,5 +134,6 @@ export function summarize(state: FilterState, issues: IIssue[], ctx: FilterConte
 | Tastenkürzel? | nein |
 | Mobile? | nein, nur Desktop |
 | Filtern wo? | nur im Browser |
+| Sortierung? | im Filter-Popup statt im Footer |
 
 Keine offenen Fragen mehr.

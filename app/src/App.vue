@@ -3,30 +3,51 @@
 		<div v-if="loading" class="text-center mt-5">
 			Loading Data from Gitlab ...
 		</div>
-		<div v-else>
-			<div v-if="view === 'issues'" class="container issues">
-				<header class="nav-menue">
-					<div class="row">
-						<div class="col-1">
-							<button @click="previousIssue()" class="btn btn-outline-secondary">Zurück</button>
-						</div>
-						<div class="col-12 col-sm-10 text-center form-inline justify-content-center">
-							<span class="d-none d-sm-inline mx-2">
-								Target Milestone:
-							</span>
-							<select v-model="selectedMilestone" class="form-control mr-2">
+		<template v-else>
+			<!-- App-Leiste: gleich in allen Ansichten, wird nicht gedruckt -->
+			<header class="appbar d-print-none">
+				<div class="appbar__brand">
+					<span class="appbar__logo" aria-hidden="true"></span>
+					GitLab Triage
+				</div>
+				<nav class="appbar__tabs" role="tablist" aria-label="Ansicht">
+					<button
+							v-for="tab in TABS"
+							:key="tab.id"
+							type="button"
+							role="tab"
+							class="appbar__tab"
+							:class="{'appbar__tab--on': view === tab.id}"
+							:aria-selected="view === tab.id"
+							@click="view = tab.id"
+					>{{tab.label}}</button>
+				</nav>
+				<div class="appbar__actions">
+					<filter-button v-model="filterState" v-model:sort="sortState" :issues="allIssues" :context="filterContext" align="right"></filter-button>
+					<button type="button" class="btn btn-outline-secondary appbar__reload" title="Alle Issues neu laden" aria-label="Alle Issues neu laden" @click="loadIssues()">
+						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+							<path d="M13.5 3v3.5H10M13.2 6.4A5.5 5.5 0 1 0 13.5 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+						</svg>
+					</button>
+				</div>
+			</header>
+
+			<!-- Triage: ein Issue nach dem anderen -->
+			<template v-if="view === 'triage'">
+				<div class="toolbar d-print-none">
+					<div class="container toolbar__inner">
+						<button @click="previousIssue()" class="btn btn-outline-secondary">Zurück</button>
+						<div class="form-inline">
+							<label for="target-milestone" class="toolbar__label mr-2">Target Milestone:</label>
+							<select id="target-milestone" v-model="selectedMilestone" class="form-control">
 								<option v-for="milestone in milestones" :key="milestone.id" :value="milestone.id">{{milestone.title}}</option>
 							</select>
-							<filter-button v-model="filterState" :issues="allIssues" :context="filterContext" class="mr-2"></filter-button>
-							<button @click="view = 'list'" class="btn btn-outline-secondary">Show List</button>
-							&nbsp;<button @click="view = 'search'" class="btn btn-outline-secondary">🔍</button>
 						</div>
-						<div class="col-1 text-right">
-							<button @click="nextIssue()" class="btn btn-outline-secondary">Weiter</button>
-						</div>
+						<button @click="nextIssue()" class="btn btn-outline-secondary">Weiter</button>
 					</div>
-					<div class="row">
-						<div class="col text-center pt-4">
+				</div>
+				<div class="container issues">
+					<div class="assign-buttons text-center">
 						<span v-for="user in users" :key="user.id">
 							<button
 									type="button"
@@ -41,110 +62,80 @@
 									<span v-if="issueCountPerPerson[user.id]" class="badge badge-light">{{issueCountPerPerson[user.id]}}</span>
 								</span>
 							</button>
-						&nbsp;
-						</span>
-							<button
-									type="button"
-									class="btn mb-1"
-									:disabled="!selectedIssue || issueState === 'closed'"
-									:class="{'btn-secondary': selectedIssueAssignee === 0, 'btn-outline-secondary': selectedIssueAssignee !== 0}"
-									@click="assignIssue(0)"
-							>
-								Unassigned
-							</button>
 							&nbsp;
-							<button v-if="issueState === 'opened'" class="btn btn-outline-danger mb-1" @click="closeIssue()">Close</button>
-							<button v-if="issueState === 'closed'" class="btn btn-outline-success mb-1" @click="reopenIssue()">Reopen</button>
-						</div>
-					</div>
-				</header>
-				<main>
-					<div v-if="assignNotice" class="assign-notice" role="status">
-						<span class="assign-notice__icon">&#10003;</span>
-						<span>
-							<b v-if="assignNotice.assigneeName">#{{assignNotice.iid}} an {{assignNotice.assigneeName}} zugewiesen.</b>
-							<b v-else>Zuweisung von #{{assignNotice.iid}} entfernt.</b>
-							Passt nicht mehr zum Filter ({{assignNotice.reasons.join(', ')}}) und ist ausgeblendet.
 						</span>
-						<a class="assign-notice__undo" @click="undoAssign()">Rückgängig</a>
+						<button
+								type="button"
+								class="btn mb-1"
+								:disabled="!selectedIssue || issueState === 'closed'"
+								:class="{'btn-secondary': selectedIssueAssignee === 0, 'btn-outline-secondary': selectedIssueAssignee !== 0}"
+								@click="assignIssue(0)"
+						>
+							Unassigned
+						</button>
+						&nbsp;
+						<button v-if="issueState === 'opened'" class="btn btn-outline-danger mb-1" @click="closeIssue()">Close</button>
+						<button v-if="issueState === 'closed'" class="btn btn-outline-success mb-1" @click="reopenIssue()">Reopen</button>
 					</div>
-					<transition :name="animation">
-						<issue-viewer v-if="selectedIssue" :issue="selectedIssue" :key="selectedIssue.id"></issue-viewer>
-					</transition>
-					<div v-if="!selectedIssue" class="empty-state">
-						<div class="empty-state__title">Keine Issues für diese Filter</div>
-						<div class="empty-state__description">{{filterDescription}}</div>
-						<button type="button" class="btn btn-sm btn-outline-primary" @click="resetFilter()">Filter zurücksetzen</button>
-					</div>
-				</main>
-				<footer class="text-muted text-center pb-2">
-					<template v-if="selectedIssue">Issue {{selectedIndex + 1}} von {{issues.length}}</template>
-					<template v-else>Keine Issues</template> &middot;
-					<a @click="loadIssues()">Reload All</a> &middot;
-					<a @click="reloadIssue()">Reload Issue</a> &middot;
-					<a @click="view = 'print'">Print</a> &middot;
-					Sort by:
-					<a @click="sortById()">Age</a>&nbsp;
-					<a @click="sortByWeight()">Weight</a>&nbsp;
-					<a @click="sortRandom()">Random</a>&nbsp;
-				</footer>
-			</div>
-			<div v-if="view === 'print'" class="container-fluid">
-				<main>
-					<print-view :issues="issues"></print-view>
-				</main>
-				<footer class="text-muted text-center d-print-none">
-					<a @click="view = 'issues'">Show List</a>&nbsp;
-					Sort by:
-					<a @click="sortById()">Age</a>&nbsp;
-					<a @click="sortByWeight()">Weight</a>&nbsp;
-				</footer>
-			</div>
-			<div v-if="view === 'list'" class="container-fluid">
-				<header class="nav-menue">
-					<div class="row">
-						<div class="col text-center form-inline justify-content-center">
-							<filter-button v-model="filterState" :issues="allIssues" :context="filterContext" class="mr-2"></filter-button>
-							<button @click="view = 'issues'" class="btn btn-outline-secondary">Show Issues</button>
+					<main>
+						<div v-if="assignNotice" class="assign-notice" role="status">
+							<span class="assign-notice__icon">&#10003;</span>
+							<span>
+								<b v-if="assignNotice.assigneeName">#{{assignNotice.iid}} an {{assignNotice.assigneeName}} zugewiesen.</b>
+								<b v-else>Zuweisung von #{{assignNotice.iid}} entfernt.</b>
+								Passt nicht mehr zum Filter ({{assignNotice.reasons.join(', ')}}) und ist ausgeblendet.
+							</span>
+							<a class="assign-notice__undo" @click="undoAssign()">Rückgängig</a>
 						</div>
+						<transition :name="animation">
+							<issue-viewer v-if="selectedIssue" :issue="selectedIssue" :key="selectedIssue.id"></issue-viewer>
+						</transition>
+						<empty-state v-if="!selectedIssue" :description="filterDescription" @reset="resetFilter()"></empty-state>
+					</main>
+					<footer class="text-muted text-center pb-2">
+						<template v-if="selectedIssue">
+							Issue {{selectedIndex + 1}} von {{issues.length}} &middot;
+							<a @click="reloadIssue()">Issue neu laden</a>
+						</template>
+						<template v-else>Keine Issues</template>
+					</footer>
+				</div>
+			</template>
+
+			<!-- Team: Spalten pro Person -->
+			<template v-if="view === 'team'">
+				<div class="toolbar d-print-none">
+					<div class="container-fluid toolbar__inner">
+						<span class="toolbar__label"><b>{{issues.length}}</b> Issues &middot; Klick auf einen Titel öffnet das Issue in der Triage</span>
 					</div>
-				</header>
-				<main>
-					<issue-list></issue-list>
+				</div>
+				<main class="container-fluid pt-3">
+					<issue-list @open="goToIssue"></issue-list>
 				</main>
-				<footer class="text-muted text-center">
-					Sort by:
-					<a @click="sortById()">Age</a>&nbsp;
-					<a @click="sortByWeight()">Weight</a>&nbsp;
-				</footer>
-			</div>
-			<div v-if="view === 'search'" class="container">
-				<header class="nav-menue">
-					<div class="row">
-						<div class="col text-center form-inline justify-content-center">
-							<filter-button v-model="filterState" :issues="allIssues" :context="filterContext" class="mr-2"></filter-button>
-							<button @click="view = 'issues'" class="btn btn-outline-secondary">Show Issues</button>
-						</div>
+			</template>
+
+			<!-- Liste: alle gefilterten Issues, durchsuchbar -->
+			<template v-if="view === 'list'">
+				<div class="toolbar d-print-none">
+					<div class="container toolbar__inner">
+						<input type="search" class="form-control issue-search__input" placeholder="In der Liste suchen …" v-model="search" ref="searchInput"/>
+						<span class="toolbar__label"><b>{{searchResults.length}}</b> von {{issues.length}} Issues</span>
 					</div>
-				</header>
-				<main>
-					<div class="issue-search">
-						<input type="search" class="issue-search__input" placeholder="Search" v-model="search" ref="searchInput" autofocus/>
-					</div>
+				</div>
+				<main class="container pt-3">
+					<empty-state v-if="!issues.length" :description="filterDescription" @reset="resetFilter()"></empty-state>
 					<div class="issue-list">
 						<div v-for="issue in searchResults" :key="issue.iid">
-							<div class="issue-list__item">
+							<div class="issue-list__item" title="In der Triage öffnen" @click="goToIssue(issue.iid)">
 								<div class="row">
 									<div class="col-11">
 										<h5>
-											<a @click="goToIssue(issue.iid)">
-												#{{issue.iid}}
-											</a>
+											<span class="issue-list__iid">#{{issue.iid}}</span>
 											{{issue.title}}
 										</h5>
 									</div>
 									<div class="col text-right">
-										<a :href="issue.web_url" target="_blank">Gitlab</a>
+										<a v-if="project" :href="project.web_url + '/-/issues/' + issue.iid" target="_blank" @click.stop>Gitlab</a>
 									</div>
 								</div>
 								<div>
@@ -164,19 +155,34 @@
 						</div>
 					</div>
 				</main>
-				<footer class="text-muted text-center">
-					Sort by:
-					<a @click="sortById()">Age</a>&nbsp;
-					<a @click="sortByWeight()">Weight</a>&nbsp;
-				</footer>
-			</div>
-		</div>
+			</template>
+
+			<!-- Drucken: gefilterte Issues als Karten. Nur die Karten werden gedruckt. -->
+			<template v-if="view === 'print'">
+				<div class="toolbar d-print-none">
+					<div class="container-fluid toolbar__inner">
+						<span class="toolbar__label"><b>{{issues.length}}</b> Issues als Karten &middot; App-Leiste und diese Zeile werden nicht mitgedruckt</span>
+						<button type="button" class="btn btn-primary" :disabled="!issues.length" @click="printPage()">
+							<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" class="mr-1" style="vertical-align: -2px">
+								<path d="M4 1.5h8v4H4zM2 6h12a1 1 0 0 1 1 1v5h-3v2.5H4V12H1V7a1 1 0 0 1 1-1zm3 5v2.5h6V11z" fill="currentColor"/>
+							</svg>
+							Drucken
+						</button>
+					</div>
+				</div>
+				<main class="container-fluid">
+					<empty-state v-if="!issues.length" :description="filterDescription" @reset="resetFilter()"></empty-state>
+					<print-view :issues="issues"></print-view>
+				</main>
+			</template>
+		</template>
 	</div>
 </template>
 
 <script setup lang="ts">
 	import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 	import FilterButton from "@/components/FilterButton.vue";
+	import EmptyState from "@/components/EmptyState.vue";
 	import IssueViewer from "@/components/IssueViewer.vue";
 	import axios from 'axios';
 	import IIssue from "@/interfaces/IIssue";
@@ -185,6 +191,7 @@
 	import PrintView from "@/components/PrintView.vue";
 	import useStore from '@/useStore'
 	import { FilterState } from '@/filters/types';
+	import { SortState } from '@/filters/sort';
 	import { describeFilter, failingFilters, matchesFilters } from '@/filters';
 	import { idFromGid } from '@/utils/idFromGid';
 
@@ -198,8 +205,15 @@
 
 	const searchInput = ref<HTMLInputElement | null>(null);
 
-	const sortInverse = ref(false);
-	const view = ref('issues');
+	type View = 'triage' | 'team' | 'list' | 'print';
+	const TABS: { id: View; label: string }[] = [
+		{ id: 'triage', label: 'Triage' },
+		{ id: 'team', label: 'Team' },
+		{ id: 'list', label: 'Liste' },
+		{ id: 'print', label: 'Drucken' },
+	];
+
+	const view = ref<View>('triage');
 	const loading = ref(false);
 	const animation = ref('forward');
 	const search = ref('');
@@ -215,6 +229,10 @@
 	const filterState = computed({
 		get: () => useStore.state.filterState,
 		set: (value: FilterState) => useStore.setFilterState(value)
+	});
+	const sortState = computed({
+		get: () => useStore.state.sortState,
+		set: (value: SortState) => useStore.setSortState(value)
 	});
 	const filterContext = computed(() => useStore.filterContext.value);
 	const filterDescription = computed(() => describeFilter(filterState.value, allIssues.value, filterContext.value).join(' · '));
@@ -281,10 +299,15 @@
 		return url;
 	}
 
+	// Aus Team oder Liste: Issue in der Triage öffnen
 	function goToIssue(issueId: number) {
 		selectIssue(issueId);
-		view.value = 'issues';
+		view.value = 'triage';
 		window.scrollTo(0, 0);
+	}
+
+	function printPage() {
+		window.print();
 	}
 
 	// Lädt alle offenen Issues. Gefiltert wird danach nur noch im Browser.
@@ -410,7 +433,7 @@
 	});
 
 	watch(view, () => {
-		if (view.value === 'search') {
+		if (view.value === 'list') {
 			nextTick(() => {
 				if (searchInput.value) {
 					searchInput.value.focus();
@@ -420,8 +443,8 @@
 	});
 
 	const keyHandler = (e: KeyboardEvent) => {
-		// keine Navigation, während im Filter-Panel gearbeitet wird
-		if ((e.target as HTMLElement | null)?.closest?.('.filter')) {
+		// Pfeiltasten blättern nur in der Triage, und nicht, während im Filter-Panel gearbeitet wird
+		if (view.value !== 'triage' || (e.target as HTMLElement | null)?.closest?.('.filter')) {
 			return;
 		}
 		if (e.key === 'ArrowLeft') {
@@ -447,47 +470,6 @@
 		window.removeEventListener('keyup', keyHandler);
 	});
 
-	// Sortiert immer alle geladenen Issues, nicht nur die gefilterten
-	function sortById() {
-		let sorted = [...allIssues.value].sort((a: IIssue, b: IIssue) => {
-			if (sortInverse.value) {
-				return a.iid - b.iid;
-			} else {
-				return b.iid - a.iid;
-			}
-		});
-		useStore.setIssues(sorted);
-		sortInverse.value = !sortInverse.value;
-	}
-
-	function sortByWeight() {
-		let sorted = [...allIssues.value].sort((a: IIssue, b: IIssue) => {
-			if (sortInverse.value) {
-				return (a.weight || 0) - (b.weight || 0);
-			} else {
-				return (b.weight || 0) - (a.weight || 0);
-			}
-		});
-		useStore.setIssues(sorted);
-		sortInverse.value = !sortInverse.value;
-	}
-
-	function sortRandom() {
-		useStore.setIssues(shuffleArray([...allIssues.value]));
-	}
-
-	function shuffleArray(array: any[]) {
-		let currentIndex = array.length, temporaryValue, randomIndex;
-		while (0 !== currentIndex) {
-			randomIndex = Math.floor(Math.random() * currentIndex);
-			currentIndex -= 1;
-			temporaryValue = array[currentIndex];
-			array[currentIndex] = array[randomIndex];
-			array[randomIndex] = temporaryValue;
-		}
-		return array;
-	}
-
 	const searchResults = computed(() => {
 		if (search.value === '') {
 			return issues.value;
@@ -509,6 +491,13 @@
 		color: #2c3e50;
 	}
 
+	// Beim Drucken nur den Inhalt, App-Leiste und Werkzeugleisten haben d-print-none
+	@media print {
+		body {
+			background: #fff;
+		}
+	}
+
 	// overwrite default bootstrap styles
 	a:not([href]):not([tabindex]) {
 		color: #007bff;
@@ -522,12 +511,113 @@
 </style>
 
 <style lang="less" scoped>
-	.nav-menue {
-		padding: 20px;
+	// App-Leiste (Variante B aus design/views.html)
+	.appbar {
+		position: sticky;
+		top: 0;
+		z-index: 1020;
+		display: flex;
+		align-items: center;
+		gap: 24px;
+		height: 56px;
+		padding: 0 20px;
+		background: #fff;
+		border-bottom: 1px solid #e9ecef;
+	}
 
-		@media (max-width: 767px) {
-			padding: 10px;
+	.appbar__brand {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 700;
+		font-size: 16px;
+		color: #1b2733;
+		white-space: nowrap;
+	}
+
+	.appbar__logo {
+		width: 22px;
+		height: 22px;
+		border-radius: 6px;
+		background: linear-gradient(135deg, #fc6d26, #e24329);
+	}
+
+	.appbar__tabs {
+		display: flex;
+		gap: 4px;
+		align-self: stretch;
+	}
+
+	.appbar__tab {
+		padding: 3px 12px 0;
+		border: 0;
+		border-bottom: 3px solid transparent;
+		background: none;
+		color: #6c757d;
+		font-size: 15px;
+		cursor: pointer;
+
+		&:hover {
+			color: #212529;
 		}
+		&:focus {
+			outline: none;
+		}
+		&:focus-visible {
+			background: #f1f7ff;
+		}
+	}
+
+	.appbar__tab--on {
+		color: #212529;
+		font-weight: 600;
+		border-bottom-color: #007bff;
+	}
+
+	.appbar__actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-left: auto;
+	}
+
+	.appbar__reload {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 38px;
+		height: 38px;
+		padding: 0;
+	}
+
+	// Werkzeugleiste: was nur in der jeweiligen Ansicht gilt
+	.toolbar {
+		background: #f8f9fa;
+		border-bottom: 1px solid #eef0f2;
+	}
+
+	.toolbar__inner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 62px;
+		padding-top: 12px;
+		padding-bottom: 12px;
+	}
+
+	.toolbar__label {
+		margin: 0;
+		color: #6c757d;
+		white-space: nowrap;
+
+		b {
+			color: #212529;
+		}
+	}
+
+	.assign-buttons {
+		padding: 20px 0 10px;
 	}
 
 	@media (max-width: 767px) {
@@ -543,10 +633,11 @@
 		top: -2px;
 	}
 
+	// App-Leiste 56px + Werkzeugleiste 63px
 	.issues {
 		display: flex;
 		flex-direction: column;
-		min-height: 100vh;
+		min-height: calc(100vh - 119px);
 		main {
 			flex: 1;
 			overflow: hidden;
@@ -585,25 +676,6 @@
 		white-space: nowrap;
 	}
 
-	.empty-state {
-		margin: 20px;
-		padding: 48px 16px;
-		border: 1px dashed #ced4da;
-		border-radius: 10px;
-		text-align: center;
-	}
-
-	.empty-state__title {
-		font-weight: bold;
-		color: #343a40;
-	}
-
-	.empty-state__description {
-		margin: 4px 0 14px;
-		font-size: 14px;
-		color: #6c757d;
-	}
-
 	.forward-enter-active,
 	.forward-leave-active,
 	.back-enter-active,
@@ -625,12 +697,7 @@
 	}
 
 	.issue-search__input {
-		width: 100%;
-		padding: 10px;
-		font-size: 1.2em;
-		border-radius: 6px;
-		border: 1px solid #ccc;
-		margin-bottom: 20px;
+		max-width: 520px;
 	}
 
 	.issue-list__item {
@@ -638,5 +705,15 @@
 		border-radius: 6px;
 		padding: 10px;
 		margin-bottom: 10px;
+		cursor: pointer;
+		transition: box-shadow .15s;
+
+		&:hover {
+			box-shadow: 1px 1px 8px rgba(0, 123, 255, .35);
+		}
+	}
+
+	.issue-list__iid {
+		color: #007bff;
 	}
 </style>

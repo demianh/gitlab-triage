@@ -20,7 +20,7 @@
 						<a v-if="column.user" @click="unassignIssue(issue)" class="float-right">&#10005;</a>
 						<span class="badge badge-secondary float-right mr-1">{{issue.weight}}</span>
 						<span v-for="label in prioLabels(issue)" :key="label.title" class="badge float-right mr-1 prio" :style="{backgroundColor: label.color}">{{label.title}}</span>
-						{{issue.title}}
+						<span class="issue__title" title="In der Triage öffnen" @click="emit('open', issue.iid)">{{issue.title}}</span>
 					</div>
 				</div>
 			</div>
@@ -42,6 +42,10 @@
 		user: IUser | null;
 		issues: IIssue[];
 	}
+
+	const emit = defineEmits<{
+		(e: 'open', iid: number): void
+	}>();
 
 	// gleicher Filter wie in der Triage-Ansicht
 	const issues = computed(() => useStore.filteredIssues.value);
@@ -111,5 +115,13 @@
 		border-radius: 5px;
 		padding: 4px 10px;
 		margin-bottom: 3px;
+	}
+
+	.issue__title {
+		cursor: pointer;
+
+		&:hover {
+			color: #007bff;
+		}
 	}
 </style>

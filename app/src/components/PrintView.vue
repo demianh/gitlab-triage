@@ -45,6 +45,7 @@
 	flex-direction: column;
 	min-height: 155px;
 	vertical-align: top;
+	break-inside: avoid;
 }
 .issue-number {
 	color: #ccc;

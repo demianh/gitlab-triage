@@ -5,7 +5,7 @@
 				class="filter-button"
 				:class="{'filter-button--active': !isEmpty}"
 				:aria-expanded="open"
-				:title="'Filter: ' + summary + ' – ' + shownCount + ' von ' + issues.length + ' Issues'"
+				:title="'Filter: ' + summary + ' – ' + shownCount + ' von ' + issues.length + ' Issues · ' + sortText"
 				@click="open = !open"
 		>
 			<svg class="filter-button__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -18,7 +18,7 @@
 			</svg>
 		</button>
 
-		<div v-if="open" class="filter-panel" role="dialog" aria-label="Filter">
+		<div v-if="open" class="filter-panel" :class="{'filter-panel--right': align === 'right'}" role="dialog" aria-label="Filter">
 			<div class="filter-panel__head">
 				<b>Filter</b>
 				<button v-if="!isEmpty" type="button" class="link-button" @click="reset()">Zurücksetzen</button>
@@ -58,6 +58,37 @@
 						>+ {{filter.label}}</button>
 					</div>
 				</div>
+				<div class="filter-row filter-row--sort">
+					<div class="filter-row__label">Sortierung</div>
+					<div class="sort">
+						<div class="sort__keys" role="radiogroup" aria-label="Sortieren nach">
+							<button
+									v-for="option in SORT_OPTIONS"
+									:key="option.key"
+									type="button"
+									role="radio"
+									class="sort__key"
+									:class="{'sort__key--on': sort.key === option.key}"
+									:aria-checked="sort.key === option.key"
+									@click="emit('update:sort', selectSort(sort, option.key))"
+							>{{option.label}}</button>
+						</div>
+						<button
+								type="button"
+								class="sort__dir"
+								:title="sort.key === 'random' ? 'Neu mischen' : 'Reihenfolge umkehren'"
+								@click="emit('update:sort', flipSort(sort))"
+						>
+							<svg v-if="sort.key === 'random'" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+								<path d="M13.5 3v3.5H10M13.2 6.4A5.5 5.5 0 1 0 13.5 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+							</svg>
+							<svg v-else viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+								<path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+							</svg>
+							{{sort.key === 'random' ? 'Neu mischen' : sortText}}
+						</button>
+					</div>
+				</div>
 			</div>
 			<div class="filter-panel__foot">
 				<span><b>{{shownCount}}</b> von {{issues.length}} Issues</span>
@@ -72,6 +103,7 @@
 	import FilterChip from '@/components/FilterChip.vue';
 	import IIssue from '@/interfaces/IIssue';
 	import { FilterContext, FilterDefinition, FilterState } from '@/filters/types';
+	import { SORT_OPTIONS, SortState, describeSort, flipSort, selectSort } from '@/filters/sort';
 	import {
 		FILTERS,
 		activeFilters,
@@ -86,11 +118,15 @@
 
 	const props = defineProps<{
 		modelValue: FilterState;
+		sort: SortState;
 		issues: IIssue[];
 		context: FilterContext;
+		// Panel am linken oder rechten Rand des Buttons ausrichten
+		align?: 'left' | 'right';
 	}>();
 	const emit = defineEmits<{
 		(e: 'update:modelValue', value: FilterState): void
+		(e: 'update:sort', value: SortState): void
 	}>();
 
 	const open = ref(false);
@@ -99,6 +135,7 @@
 	const shownCount = computed(() => applyFilters(props.issues, props.modelValue).length);
 	const isEmpty = computed(() => isFilterEmpty(props.modelValue));
 	const summary = computed(() => summarizeFilter(props.modelValue, props.issues, props.context));
+	const sortText = computed(() => describeSort(props.sort));
 	const groups = computed(() => activeFilters(props.modelValue).map(filter => ({
 		filter,
 		options: filter.options(props.issues, props.context)
@@ -259,6 +296,17 @@
 		}
 	}
 
+	// Button am rechten Bildschirmrand: Panel nach links aufklappen
+	.filter-panel--right {
+		left: auto;
+		right: 0;
+
+		&::before {
+			left: auto;
+			right: 26px;
+		}
+	}
+
 	.filter-panel__head {
 		display: flex;
 		justify-content: space-between;
@@ -334,6 +382,87 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+
+	// Sortierung ist kein Filter: etwas abgesetzt, Einfachauswahl statt Chips mit Haken
+	.filter-row--sort {
+		border-top: 1px solid #e9ecef;
+		margin-top: 2px;
+	}
+
+	.sort {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.sort__keys {
+		display: inline-flex;
+		padding: 2px;
+		gap: 2px;
+		background: #f1f3f5;
+		border: 1px solid #dee2e6;
+		border-radius: 8px;
+	}
+
+	.sort__key {
+		height: 26px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: #495057;
+		font-size: 13px;
+		font-weight: 500;
+		cursor: pointer;
+
+		&:hover {
+			color: #212529;
+			background: rgba(255, 255, 255, .6);
+		}
+
+		&:focus {
+			outline: none;
+		}
+		&:focus-visible {
+			box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .25);
+		}
+	}
+
+	.sort__key--on {
+		background: #fff;
+		color: #212529;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+
+		&:hover {
+			background: #fff;
+		}
+	}
+
+	.sort__dir {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		height: 28px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: #007bff;
+		font-size: 13px;
+		cursor: pointer;
+
+		&:hover {
+			background: #f1f7ff;
+		}
+
+		&:focus {
+			outline: none;
+		}
+		&:focus-visible {
+			box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .25);
+		}
 	}
 
 	.filter-add {

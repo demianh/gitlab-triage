@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ansichten und Navigation</title>
+<!-- gleiche Bootstrap-Version wie app/index.html -->
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+<style>
+	:root { --muted:#6c757d; --accent:#007bff; --ink:#1b2733; }
+	html, body { background:#eceef1; }
+	body { font-family:'Avenir', Helvetica, Arial, sans-serif; color:#2c3e50; -webkit-font-smoothing:antialiased; }
+	.doc { max-width:1200px; margin:0 auto; padding:40px 16px 96px; }
+
+	/* ---------- Dokument ---------- */
+	.eyebrow { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+	.doc h1 { font-size:34px; font-weight:700; margin:6px 0 8px; color:var(--ink); }
+	.lede { font-size:17px; color:#495057; max-width:800px; }
+	.reco { display:flex; gap:14px; align-items:flex-start; background:#fff; border:1px solid #cfe2ff; border-left:4px solid var(--accent); border-radius:8px; padding:14px 18px; margin:22px 0 0; font-size:15px; color:#343a40; }
+	.reco b { color:var(--ink); }
+	section { margin-top:56px; }
+	section > h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; margin-bottom:6px; }
+	.hint { font-size:14px; color:#495057; margin-bottom:14px; max-width:900px; }
+	.frame { background:#fff; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 10px 30px rgba(20,30,40,.08); overflow:hidden; }
+	.frame-bar { height:30px; background:#f3f4f6; border-bottom:1px solid #e5e7eb; display:flex; align-items:center; gap:6px; padding:0 12px; font-size:11px; color:#9aa1a9; }
+	.frame-bar i { width:9px; height:9px; border-radius:50%; background:#d9dce0; display:inline-block; }
+	.frame-bar span { margin-left:8px; }
+	.app { padding:18px 22px 10px; min-height:430px; position:relative; }
+
+	.problems { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:10px 28px; margin:18px 0 0; padding:0; list-style:none; }
+	.problems li { position:relative; padding-left:22px; font-size:14px; color:#495057; }
+	.problems li::before { content:"!"; position:absolute; left:0; top:2px; width:15px; height:15px; border-radius:50%; background:#e0a800; color:#fff; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+	.problems b { color:var(--ink); }
+
+	.table-wrap { overflow-x:auto; border-radius:8px; }
+	.names { width:100%; border-collapse:collapse; background:#fff; font-size:14px; }
+	.names th, .names td { padding:11px 14px; border-bottom:1px solid #eef0f2; vertical-align:top; }
+	.names th { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#868e96; background:#f8f9fa; white-space:nowrap; }
+	.names td { color:#495057; }
+	.names code { font-size:12px; color:#c7254e; background:#f9f2f4; padding:1px 4px; border-radius:3px; }
+	.names .pick { font-weight:700; color:var(--ink); white-space:nowrap; }
+	.names .alt { display:inline-block; font-size:12px; background:#f1f3f5; border-radius:4px; padding:1px 6px; margin:0 4px 4px 0; color:#495057; }
+
+	.variant { margin-top:40px; }
+	.variant-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
+	.variant-head h3 { font-size:20px; font-weight:700; color:var(--ink); margin:0; }
+	.badge-reco { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:var(--accent); border-radius:4px; padding:3px 7px; }
+	.variant > p { font-size:14px; color:#495057; max-width:900px; margin-bottom:12px; }
+	.pc { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:8px 28px; margin-top:12px; font-size:14px; }
+	.pc ul { margin:0; padding-left:18px; color:#495057; }
+	.pc h4 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#868e96; margin:0 0 4px; font-weight:700; }
+	.effort { font-size:13px; color:#6c757d; margin-top:8px; }
+
+	.principles { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:12px; margin:0; padding:0; list-style:none; counter-reset:p; }
+	.principles li { counter-increment:p; background:#fff; border:1px solid #e3e6ea; border-radius:8px; padding:12px 14px 12px 44px; position:relative; font-size:14px; color:#495057; }
+	.principles li::before { content:counter(p); position:absolute; left:14px; top:12px; width:20px; height:20px; border-radius:50%; background:var(--ink); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+	.principles b { color:var(--ink); display:block; }
+	.opt { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#868e96; background:#f1f3f5; border-radius:4px; padding:1px 5px; margin-left:4px; vertical-align:1px; }
+	.questions { background:#fff; border-radius:8px; padding:16px 18px 8px 40px; font-size:14px; color:#495057; }
+	.questions li { margin-bottom:8px; }
+	.questions b { color:var(--ink); }
+
+	/* ---------- Gemeinsame App-Bausteine ---------- */
+	.hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px; }
+	.hdr-mid { display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; }
+	.hdr-mid select { width:auto; }
+	.spacer { width:88px; }
+	.muted-label { color:#6c757d; white-space:nowrap; }
+	.fbtn { display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 10px 0 12px; border:1px solid #80bdff; border-radius:.25rem; background:#f1f7ff; color:#212529; font-size:1rem; white-space:nowrap; }
+	.fbtn .ic { color:var(--accent); }
+	.fbtn .n { min-width:20px; height:18px; padding:0 6px; border-radius:9px; background:var(--accent); color:#fff; font-size:11px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+	.fbtn .caret { opacity:.55; }
+	.icon-btn { display:inline-flex; align-items:center; gap:6px; }
+
+	/* Segmented Control (Variante A, D) */
+	.seg { display:inline-flex; background:#f1f3f5; border:1px solid #dee2e6; border-radius:8px; padding:3px; gap:2px; }
+	.seg button { border:0; background:transparent; color:#495057; font-family:inherit; font-size:15px; font-weight:500; padding:5px 14px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+	.seg button:hover { color:#212529; background:rgba(255,255,255,.6); }
+	.seg button.on { background:#fff; color:#212529; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+	.seg .cnt { font-size:11px; color:#868e96; margin-left:4px; }
+
+	/* App-Leiste (Variante B) */
+	.appbar { display:flex; align-items:center; gap:24px; padding:0 22px; height:56px; border-bottom:1px solid #e9ecef; background:#fff; }
+	.brand { font-weight:700; color:var(--ink); font-size:16px; white-space:nowrap; display:flex; align-items:center; gap:8px; }
+	.brand-dot { width:22px; height:22px; border-radius:6px; background:linear-gradient(135deg, #fc6d26, #e24329); }
+	.tabs { display:flex; gap:4px; height:100%; }
+	.tabs button { border:0; background:none; font-family:inherit; font-size:15px; color:#6c757d; padding:0 12px; height:100%; border-bottom:3px solid transparent; cursor:pointer; }
+	.tabs button:hover { color:#212529; }
+	.tabs button.on { color:#212529; font-weight:600; border-bottom-color:var(--accent); }
+	.appbar-right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+	.toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 22px; background:#f8f9fa; border-bottom:1px solid #eef0f2; }
+	.app-b { padding:0; }
+	.app-b .content { padding:6px 22px 10px; }
+
+	/* Icon-Umschalter (Variante C) */
+	.ico-group { display:inline-flex; border:1px solid #ced4da; border-radius:.25rem; overflow:hidden; }
+	.ico-group button { border:0; border-right:1px solid #ced4da; background:#fff; width:40px; height:36px; display:flex; align-items:center; justify-content:center; color:#6c757d; cursor:pointer; }
+	.ico-group button:last-child { border-right:0; }
+	.ico-group button:hover { background:#f8f9fa; color:#212529; }
+	.ico-group button.on { background:var(--accent); color:#fff; }
+
+	/* Schnellsuche (Variante D) */
+	.qs { position:relative; }
+	.qs input { width:240px; height:38px; padding:0 12px 0 32px; border:1px solid #ced4da; border-radius:.25rem; font-size:15px; font-family:inherit; }
+	.qs input:focus { outline:none; border-color:#80bdff; box-shadow:0 0 0 .2rem rgba(0,123,255,.25); }
+	.qs .qs-ic { position:absolute; left:10px; top:11px; color:#adb5bd; }
+	.qs-drop { position:absolute; top:calc(100% + 6px); left:0; width:420px; z-index:20; background:#fff; border:1px solid #dee2e6; border-radius:8px; box-shadow:0 12px 30px rgba(0,0,0,.14); padding:6px; text-align:left; }
+	.qs-row { display:flex; gap:8px; align-items:center; width:100%; border:0; background:none; padding:7px 8px; border-radius:6px; font-family:inherit; font-size:14px; color:#343a40; text-align:left; cursor:pointer; }
+	.qs-row:hover { background:#f1f3f5; }
+	.qs-row .iid { color:var(--accent); flex:none; }
+	.qs-row .t { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+	.qs-foot { font-size:12px; color:#868e96; padding:6px 8px 2px; border-top:1px solid #f1f3f5; margin-top:4px; }
+
+	/* Inhalte */
+	.acts { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding-top:14px; }
+	.acts .btn { padding:3px 10px; font-size:14px; }
+	.av { display:inline-flex; width:18px; height:18px; border-radius:50%; color:#fff; font-size:8px; font-weight:700; align-items:center; justify-content:center; vertical-align:-3px; margin-right:5px; flex:none; }
+	.card-issue { margin:16px 0 6px; box-shadow:1px 1px 18px rgba(0,0,0,.12); border-radius:10px; padding:22px 30px; }
+	.card-issue h4 { font-size:21px; margin:0 0 6px; }
+	.pill { --c:#6c757d; display:inline-block; border:1px solid var(--c); color:var(--c); font-weight:bold; font-size:11px; padding:3px 7px; border-radius:5px; white-space:nowrap; }
+	.pill.nr { background:#28a745; border-color:#28a745; color:#fff; }
+	.card-issue .pill { float:right; }
+	.ph { height:9px; background:#eef0f2; border-radius:4px; margin:11px 0; }
+	.foot { color:#6c757d; font-size:13px; text-align:center; padding:6px 0 2px; }
+	.foot a { color:var(--accent); }
+	.cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:18px; padding-top:16px; }
+	.col-h { font-weight:bold; margin-bottom:8px; display:flex; align-items:center; }
+	.col-h .badge { margin-left:auto; }
+	.item { border:1px solid #eee; border-radius:5px; padding:4px 10px; margin-bottom:3px; font-size:14px; cursor:pointer; }
+	.item:hover { border-color:#b9d7fb; background:#f7fbff; }
+	.item a { color:var(--accent); }
+	.search { width:100%; padding:9px 12px; font-size:1.1em; border-radius:6px; border:1px solid #ccc; margin:14px 0 10px; font-family:inherit; }
+	.rows { display:grid; gap:6px; }
+	.row-i { display:grid; grid-template-columns:64px 1fr auto 150px; gap:12px; align-items:center; box-shadow:1px 1px 6px rgba(0,0,0,.14); border-radius:6px; padding:8px 12px; font-size:14px; cursor:pointer; }
+	.row-i:hover { box-shadow:1px 1px 8px rgba(0,123,255,.3); }
+	.row-i .iid { color:var(--accent); }
+	.row-i .who { color:#6c757d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+	.pcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:4px; padding-top:14px; }
+	.pcard { border:1px solid #eee; padding:10px 12px; font-size:13px; min-height:100px; display:flex; flex-direction:column; gap:4px; }
+	.pcard .n { color:#bbb; }
+	.opened { font-size:12px; color:#1e5631; background:#ebf7ef; border:1px solid #b9e2c6; border-radius:6px; padding:5px 10px; margin-top:12px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+	<header>
+		<div class="eyebrow">GitLab Triage · Design-Entwurf · Dezember 2026</div>
+		<h1>Ansichten und Navigation</h1>
+		<p class="lede">Vier Vorschläge, wie man zwischen der Einzelansicht, den Spalten pro Person und der Suche wechselt, plus klarere Namen. Alle Varianten sind klickbar und nutzen den neuen Filter-Button.</p>
+		<div class="reco">
+			<div><b>Entschieden: Variante B</b> – App-Leiste mit den Tabs <b>Triage · Team · Liste · Drucken</b>, Filter und Reload rechts, darunter eine Werkzeugleiste je Ansicht. Drucken ist eine eigene Seite. App-Leiste und Werkzeugleiste werden nicht gedruckt. Umgesetzt in <code>App.vue</code>.</div>
+		</div>
+	</header>
+
+	<section>
+		<h2>Heute</h2>
+		<div class="frame">
+			<div class="frame-bar"><i></i><i></i><i></i><span>localhost · gitlab-triage · heute</span></div>
+			<div class="app" style="min-height:0">
+				<div class="hdr">
+					<button class="btn btn-outline-secondary">Zurück</button>
+					<div class="hdr-mid"><span class="muted-label">Target Milestone:</span><select class="form-control"><option>311</option></select><span class="fbtn" id="fbtn-today"></span><button class="btn btn-outline-secondary">Show List</button><button class="btn btn-outline-secondary">🔍</button></div>
+					<button class="btn btn-outline-secondary">Weiter</button>
+				</div>
+				<div class="foot" style="padding-top:14px">Issue 1 von 58 · <a>Reload All</a> · <a>Reload Issue</a> · <a>Print</a></div>
+			</div>
+		</div>
+		<ul class="problems">
+			<li><b>„Show List“ öffnet keine Liste,</b> sondern Spalten pro Person. Die eigentliche Liste aller Issues steckt hinter 🔍.</li>
+			<li><b>Man sieht nicht, wo man ist.</b> Es gibt keine Markierung der aktiven Ansicht, jede Ansicht hat eine eigene Kopfzeile.</li>
+			<li><b>Wege nur über die Triage.</b> Von den Spalten zur Suche geht es nur über „Show Issues“ und dann 🔍.</li>
+			<li><b>Druckansicht versteckt und falsch beschriftet.</b> Erreichbar nur über den Footer, zurück führt ein Link namens „Show List“ – zur Triage.</li>
+			<li><b>Sprachmix:</b> Zurück/Weiter auf Deutsch, Show List/Show Issues/Reload All auf Englisch.</li>
+		</ul>
+	</section>
+
+	<section>
+		<h2>Namen</h2>
+		<p class="hint">Die Namen beschreiben, wofür eine Ansicht da ist, nicht wie sie aussieht. Die Spalten-Ansicht zeigt, wer was hat – deshalb „Team“. Die heutige Suche ist eigentlich eine durchsuchbare Liste aller gefilterten Issues – deshalb „Liste“.</p>
+		<div class="table-wrap">
+			<table class="names">
+				<thead><tr><th>Ansicht</th><th>Heute</th><th>Wozu</th><th>Vorschlag</th><th>Alternativen</th><th>English</th></tr></thead>
+				<tbody>
+					<tr><td>Einzelansicht</td><td><code>issues</code>, ohne Namen</td><td>Ein Issue nach dem anderen sichten und zuweisen</td><td class="pick">Triage</td><td><span class="alt">Sichten</span><span class="alt">Einzeln</span><span class="alt">Fokus</span></td><td>Triage</td></tr>
+					<tr><td>Spalten pro Person</td><td><code>list</code>, „Show List“</td><td>Sehen, wer was hat, und Zuweisungen aufräumen</td><td class="pick">Team</td><td><span class="alt">Board</span><span class="alt">Verteilung</span><span class="alt">Pro Person</span></td><td>Team</td></tr>
+					<tr><td>Liste mit Suche</td><td><code>search</code>, „🔍“</td><td>Alle gefilterten Issues überblicken und eins finden</td><td class="pick">Liste</td><td><span class="alt">Suche</span><span class="alt">Alle Issues</span><span class="alt">Übersicht</span></td><td>List</td></tr>
+					<tr><td>Druckansicht</td><td><code>print</code>, „Print“ im Footer</td><td>Die gefilterten Issues als Karten ausdrucken</td><td class="pick">Drucken</td><td><span class="alt">Druckansicht</span><span class="alt">Karten</span></td><td>Print</td></tr>
+				</tbody>
+			</table>
+		</div>
+		<p class="hint" style="margin-top:10px">Drucken ist eher eine Aktion auf die aktuelle Auswahl als eine eigene Ansicht – darum in den Varianten ein Button, kein Tab.</p>
+	</section>
+
+	<section>
+		<h2>Varianten</h2>
+
+		<div class="variant">
+			<div class="variant-head"><h3>A · Tabs in der Kopfzeile</h3></div>
+			<p>Ein Segmented Control ersetzt „Show List“ und 🔍. Filter-Button daneben, in allen Ansichten an derselben Stelle. Zurück/Weiter und Target Milestone gibt es nur in der Triage, Drucken nur in Team und Liste.</p>
+			<div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span>Variante A</span></div><div class="app" id="v-a"></div></div>
+			<div class="pc">
+				<div><h4>Pro</h4><ul><li>Aktive Ansicht immer sichtbar</li><li>Jede Ansicht mit einem Klick, auch Team ↔ Liste</li><li>Passt in die bestehende Kopfzeile, kleiner Umbau</li></ul></div>
+				<div><h4>Contra</h4><ul><li>Kopfzeile ändert sich je nach Ansicht leicht (Zurück/Weiter, Target Milestone)</li><li>Wenig Platz für weitere Ansichten</li></ul></div>
+			</div>
+			<div class="effort">Aufwand: klein – nur <code>App.vue</code>, eine gemeinsame Kopfzeile für alle Ansichten.</div>
+		</div>
+
+		<div class="variant">
+			<div class="variant-head"><h3>B · App-Leiste oben</h3><span class="badge-reco">Umgesetzt</span></div>
+			<p>Eine feste Leiste über allem: Name, Tabs, Filter und Reload. Darunter eine Werkzeugleiste mit dem, was nur in der jeweiligen Ansicht gilt. Trennt klar „global“ von „pro Ansicht“. Drucken ist ein eigener Tab; gedruckt werden nur die Karten.</p>
+			<div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span>Variante B</span></div><div class="app app-b" id="v-b"></div></div>
+			<div class="pc">
+				<div><h4>Pro</h4><ul><li>Klarste Struktur, wirkt wie eine richtige App</li><li>Platz für weitere Ansichten und globale Aktionen</li><li>Reload und Filter immer erreichbar</li></ul></div>
+				<div><h4>Contra</h4><ul><li>Eine Zeile mehr Höhe über dem Issue</li><li>Grösster Umbau der vier</li></ul></div>
+			</div>
+			<div class="effort">Aufwand: mittel – neue Layout-Komponente, Footer-Links wandern in die Leisten.</div>
+		</div>
+
+		<div class="variant">
+			<div class="variant-head"><h3>C · Ansichts-Umschalter mit Icons</h3></div>
+			<p>Drei Icons wie in Dateimanagern: Karte, Spalten, Liste. Namen nur im Tooltip. Sehr kompakt, die Kopfzeile bleibt fast wie heute.</p>
+			<div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span>Variante C</span></div><div class="app" id="v-c"></div></div>
+			<div class="pc">
+				<div><h4>Pro</h4><ul><li>Braucht kaum Platz</li><li>Bekanntes Muster (Finder, Jira, GitLab)</li></ul></div>
+				<div><h4>Contra</h4><ul><li>Icons muss man lernen, Namen nur per Hover</li><li>Löst das Benennungsproblem nur halb</li></ul></div>
+			</div>
+			<div class="effort">Aufwand: klein.</div>
+		</div>
+
+		<div class="variant">
+			<div class="variant-head"><h3>D · Zwei Ansichten + Schnellsuche</h3></div>
+			<p>Nur noch Triage und Team als Tabs. Suchen geht überall über ein Feld in der Kopfzeile mit Vorschlägen; ein Treffer öffnet das Issue in der Triage. Die Such-Ansicht fällt weg. Tippe z.B. „label“ oder „#421“.</p>
+			<div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span>Variante D</span></div><div class="app" id="v-d"></div></div>
+			<div class="pc">
+				<div><h4>Pro</h4><ul><li>Eine Ansicht weniger</li><li>Suchen von überall, ohne Ansichtswechsel</li></ul></div>
+				<div><h4>Contra</h4><ul><li>Die scrollbare Gesamtliste aller gefilterten Issues geht verloren</li><li>Kopfzeile wird in der Triage voll</li></ul></div>
+			</div>
+			<div class="effort">Aufwand: mittel – Suchfeld mit Vorschlägen neu, Such-Ansicht entfernen.</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Gilt für alle Varianten</h2>
+		<ol class="principles">
+			<li><b>Gleiche Kopfzeile überall</b>Umschalter und Filter-Button immer an derselben Stelle, egal in welcher Ansicht.</li>
+			<li><b>Issue öffnen führt in die Triage</b>Klick auf ein Issue in Team oder Liste öffnet es in der Triage. Der GitLab-Link (#iid) bleibt separat. Probier es in den Varianten oben aus.</li>
+			<li><b>Aktuelles Issue bleibt beim Wechsel</b>Wer von Team zurück in die Triage wechselt, landet beim zuletzt angesehenen Issue – das funktioniert dank iid bereits.</li>
+			<li><b>Drucken nutzt den Filter</b>Die Druckansicht zeigt die aktuell gefilterten Issues als Karten. In A, C und D ein Button, in B ein eigener Tab. App-Leiste und Werkzeugleiste werden nie mitgedruckt.</li>
+			<li><b>Eine Sprache</b>Entweder Deutsch (Zurück, Weiter, Alles neu laden) oder Englisch (Back, Next, Reload all) – nicht gemischt.</li>
+			<li><b>Ansicht in der URL <span class="opt">optional</span></b><code>#triage</code>, <code>#team</code>, <code>#liste</code> – Reload und Browser-Zurück landen in der richtigen Ansicht.</li>
+		</ol>
+	</section>
+
+	<section>
+		<h2>Zu entscheiden</h2>
+		<ol class="questions">
+			<li><b>Variante:</b> B, umgesetzt.</li>
+			<li><b>Namen:</b> Triage · Team · Liste · Drucken umgesetzt – „Board“ statt „Team“ wäre eine Ein-Wort-Änderung.</li>
+			<li><b>Sprache der Oberfläche:</b> Deutsch oder Englisch?</li>
+			<li><b>Ansicht in der URL merken?</b> Klein, aber optional.</li>
+		</ol>
+	</section>
+</div>
+
+<script>
+	// ---------- Beispieldaten ----------
+	const USERS = [
+		{ id: 1, name: 'Anna Keller',   ini: 'AK', color: '#e8590c' },
+		{ id: 2, name: 'Marco Brunner', ini: 'MB', color: '#1c7ed6' },
+		{ id: 3, name: 'Lea Graf',      ini: 'LG', color: '#2f9e44' },
+		{ id: 4, name: 'Jonas Meier',   ini: 'JM', color: '#9c36b5' },
+	];
+	const STATUS_COLORS = { 'New': '#737278', 'Ready': '#1f75cb', 'Next Release': '#28a745' };
+	const ISSUES = [
+		{ iid: 412, title: 'Export als CSV bricht bei Umlauten ab',              status: 'Ready',        assignee: 0 },
+		{ iid: 415, title: 'Login-Redirect nach Session-Timeout geht verloren',  status: 'Next Release', assignee: 1 },
+		{ iid: 418, title: 'Dashboard lädt beim Tab-Wechsel doppelt',            status: 'Ready',        assignee: 2 },
+		{ iid: 421, title: 'Druckansicht: lange Labels werden abgeschnitten',    status: 'Next Release', assignee: 0 },
+		{ iid: 426, title: 'Suche soll Gross-/Kleinschreibung ignorieren',       status: 'Ready',        assignee: 0 },
+		{ iid: 427, title: 'Milestone-Auswahl merkt sich die letzte Wahl nicht', status: 'Next Release', assignee: 3 },
+		{ iid: 431, title: 'Avatar-URLs bei Self-hosted-Instanzen relativ',      status: 'Ready',        assignee: 3 },
+		{ iid: 436, title: 'Sortierung nach Weight umkehrbar machen',            status: 'Next Release', assignee: 0 },
+		{ iid: 438, title: 'Geschlossene Issues optional ausblenden',            status: 'Ready',        assignee: 4 },
+		{ iid: 440, title: 'Labels beim Update als Array senden',                status: 'Next Release', assignee: 2 },
+		{ iid: 443, title: 'Bilder in Markdown ohne Domain-Präfix',              status: 'Ready',        assignee: 4 },
+	];
+	const user = id => USERS.find(u => u.id === id);
+	const av = u => `<span class="av" style="background:${u.color}">${u.ini}</span>`;
+	const pill = s => `<span class="pill${s === 'Next Release' ? ' nr' : ''}" style="--c:${STATUS_COLORS[s]}">${s}</span>`;
+	const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+	// ---------- Icons ----------
+	const FUNNEL = '<svg class="ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 2.5h13L9.5 8.6v4.4l-3 1.5V8.6z" fill="currentColor"/></svg>';
+	const CARET = '<svg class="caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+	const PRINT = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 1.5h8v4H4zM2 6h12a1 1 0 0 1 1 1v5h-3v2.5H4V12H1V7a1 1 0 0 1 1-1zm3 5v2.5h6V11z" fill="currentColor"/></svg>';
+	const RELOAD = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 3v3.5H10M13.2 6.4A5.5 5.5 0 1 0 13.5 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	const LENS = '<svg class="qs-ic" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.6 10.6L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+	const ICON = {
+		triage: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 6h6M5 8.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+		team: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="2.5" width="3.5" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="6.25" y="2.5" width="3.5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="11" y="2.5" width="3.5" height="9.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
+		liste: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+	};
+
+	const fbtn = n => `<span class="fbtn">${FUNNEL}Next Release<span class="n">${n}</span>${CARET}</span>`;
+	document.getElementById('fbtn-today').outerHTML = fbtn(58);
+
+	const VIEWS = [
+		{ id: 'triage', label: 'Triage', count: () => ISSUES.length },
+		{ id: 'team', label: 'Team' },
+		{ id: 'liste', label: 'Liste' },
+	];
+
+	// ---------- Inhalte der Ansichten (für alle Varianten gleich) ----------
+	function contentTriage(s) {
+		const issue = ISSUES[s.idx];
+		const users = USERS.map(u => `<button class="btn ${issue.assignee === u.id ? 'btn-primary' : 'btn-outline-primary'}">${av(u)}${u.name}</button>`).join('');
+		return `${s.opened ? `<div class="opened">#${issue.iid} aus „${s.opened}“ geöffnet</div>` : ''}
+			<div class="acts">${users}<button class="btn ${issue.assignee ? 'btn-outline-secondary' : 'btn-secondary'}">Unassigned</button><button class="btn btn-outline-danger">Close</button></div>
+			<div class="card-issue">${pill(issue.status)}<h4>${esc(issue.title)}</h4><a href="#" onclick="return false">Open #${issue.iid} in Gitlab</a><hr><div class="ph" style="width:92%"></div><div class="ph" style="width:78%"></div></div>
+			<div class="foot">Issue ${s.idx + 1} von ${ISSUES.length}</div>`;
+	}
+	function contentTeam() {
+		const col = (title, head, items, badge) => `<div><div class="col-h">${head}${title}<span class="badge ${badge}">${items.length}</span></div>${items.map(i => `<div class="item" data-open="${i.iid}" title="In der Triage öffnen"><a href="#" onclick="return false">#${i.iid}</a> ${esc(i.title)}</div>`).join('')}</div>`;
+		const cols = USERS.map(u => col(u.name, av(u), ISSUES.filter(i => i.assignee === u.id), 'badge-primary'));
+		cols.push(col('Unassigned', '', ISSUES.filter(i => !i.assignee), 'badge-secondary'));
+		return `<div class="cols">${cols.join('')}</div>`;
+	}
+	function rowsHtml(q) {
+		const words = q.toLowerCase().split(' ').filter(Boolean);
+		const hits = ISSUES.filter(i => words.every(w => (i.title + ' #' + i.iid).toLowerCase().includes(w)));
+		if (!hits.length) return '<div class="text-muted text-center py-4">Keine Treffer</div>';
+		return hits.map(i => {
+			const u = user(i.assignee);
+			return `<div class="row-i" data-open="${i.iid}" title="In der Triage öffnen"><span class="iid">#${i.iid}</span><span>${esc(i.title)}</span>${pill(i.status)}<span class="who">${u ? av(u) + u.name : 'Unassigned'}</span></div>`;
+		}).join('');
+	}
+	function contentListe(s, withSearch = true) {
+		return `${withSearch ? `<input type="search" class="search" placeholder="In ${ISSUES.length} Issues suchen …" data-search value="${esc(s.q)}">` : ''}<div class="rows">${rowsHtml(s.q)}</div>`;
+	}
+	function content(s) {
+		if (s.view === 'team') return contentTeam(s);
+		if (s.view === 'liste') return contentListe(s);
+		return contentTriage(s);
+	}
+	const navLeft = s => s.view === 'triage' ? '<button class="btn btn-outline-secondary" data-nav="-1">Zurück</button>' : '<span class="spacer"></span>';
+	const navRight = s => s.view === 'triage' ? '<button class="btn btn-outline-secondary" data-nav="1">Weiter</button>' : '<span class="spacer"></span>';
+	const VIEWS_B = [...VIEWS, { id: 'drucken', label: 'Drucken' }];
+	const contentPrint = () => `<div class="pcards">${ISSUES.map(i => `<div class="pcard"><span class="n">#${i.iid}</span>${esc(i.title)}</div>`).join('')}</div>`;
+	const target = '<span class="muted-label">Target Milestone:</span><select class="form-control"><option>311</option></select>';
+	const printBtn = '<button class="btn btn-outline-secondary icon-btn" title="Gefilterte Issues drucken">' + PRINT + 'Drucken</button>';
+
+	// ---------- Varianten ----------
+	const VARIANTS = {
+		'v-a': s => `<div class="hdr">${navLeft(s)}
+				<div class="hdr-mid">
+					<div class="seg" role="tablist">${VIEWS.map(v => `<button class="${s.view === v.id ? 'on' : ''}" data-view="${v.id}" role="tab" aria-selected="${s.view === v.id}">${v.label}</button>`).join('')}</div>
+					${fbtn(ISSUES.length)}
+					${s.view === 'triage' ? target : printBtn}
+				</div>${navRight(s)}</div>
+			${content(s)}`,
+
+		'v-b': s => `<div class="appbar">
+				<span class="brand"><span class="brand-dot"></span>GitLab Triage</span>
+				<nav class="tabs" role="tablist">${VIEWS_B.map(v => `<button class="${s.view === v.id ? 'on' : ''}" data-view="${v.id}" role="tab">${v.label}</button>`).join('')}</nav>
+				<div class="appbar-right">${fbtn(ISSUES.length)}<button class="btn btn-outline-secondary icon-btn" title="Alle Issues neu laden">${RELOAD}</button></div>
+			</div>
+			<div class="toolbar">${s.view === 'triage'
+				? `${navLeft(s)}<div class="hdr-mid">${target}</div>${navRight(s)}`
+				: s.view === 'liste'
+					? `<input type="search" class="search" style="margin:0;max-width:520px" placeholder="In der Liste suchen …" data-search value="${esc(s.q)}"><span class="muted-label"><b>${ISSUES.length}</b> Issues</span>`
+					: s.view === 'drucken'
+						? `<span class="muted-label"><b>${ISSUES.length}</b> Issues als Karten · App-Leiste und diese Zeile werden nicht mitgedruckt</span><button class="btn btn-primary icon-btn">${PRINT}Drucken</button>`
+						: `<span class="muted-label"><b>${ISSUES.length}</b> Issues · Klick auf einen Titel öffnet das Issue in der Triage</span>`}</div>
+			<div class="content">${s.view === 'liste' ? '<div class="rows" style="padding-top:14px">' + rowsHtml(s.q) + '</div>' : s.view === 'drucken' ? contentPrint() : content(s)}</div>`,
+
+		'v-c': s => `<div class="hdr">${navLeft(s)}
+				<div class="hdr-mid">
+					<div class="ico-group" role="tablist">${VIEWS.map(v => `<button class="${s.view === v.id ? 'on' : ''}" data-view="${v.id}" title="${v.label}" aria-label="${v.label}">${ICON[v.id]}</button>`).join('')}</div>
+					${fbtn(ISSUES.length)}
+					${s.view === 'triage' ? target : printBtn}
+				</div>${navRight(s)}</div>
+			${content(s)}`,
+
+		'v-d': s => {
+			const q = s.qs.toLowerCase().replace(/^#/, '');
+			const hits = q ? ISSUES.filter(i => (i.title + ' ' + i.iid).toLowerCase().includes(q)).slice(0, 6) : [];
+			const drop = s.qsOpen && q ? `<div class="qs-drop">${hits.length ? hits.map(i => `<button class="qs-row" data-open="${i.iid}"><span class="iid">#${i.iid}</span><span class="t">${esc(i.title)}</span>${pill(i.status)}</button>`).join('') : '<div class="text-muted px-2 py-2">Keine Treffer</div>'}<div class="qs-foot">Enter öffnet den ersten Treffer in der Triage</div></div>` : '';
+			const view = s.view === 'liste' ? 'triage' : s.view;
+			return `<div class="hdr">${navLeft({ view })}
+				<div class="hdr-mid">
+					<div class="seg" role="tablist">${VIEWS.filter(v => v.id !== 'liste').map(v => `<button class="${view === v.id ? 'on' : ''}" data-view="${v.id}">${v.label}</button>`).join('')}</div>
+					${fbtn(ISSUES.length)}
+					${view === 'triage' ? target : printBtn}
+					<div class="qs">${LENS}<input type="search" placeholder="Issue suchen …" data-qs value="${esc(s.qs)}">${drop}</div>
+				</div>${navRight({ view })}</div>
+			${content({ ...s, view })}`;
+		},
+	};
+
+	// ---------- Mount ----------
+	const LABEL = { triage: 'Triage', team: 'Team', liste: 'Liste', drucken: 'Drucken' };
+	function mount(id, initial) {
+		const root = document.getElementById(id);
+		const s = Object.assign({ view: 'triage', idx: 2, q: '', qs: '', qsOpen: false, opened: null }, initial);
+		const render = () => { root.innerHTML = VARIANTS[id](s); };
+		root.addEventListener('click', e => {
+			const t = e.target.closest('[data-view],[data-open],[data-nav]');
+			if (!t) { if (s.qsOpen && !e.target.closest('.qs')) { s.qsOpen = false; render(); } return; }
+			if (t.dataset.view) { s.view = t.dataset.view; s.opened = null; }
+			if (t.dataset.nav) { s.idx = Math.max(0, Math.min(ISSUES.length - 1, s.idx + +t.dataset.nav)); s.opened = null; }
+			if (t.dataset.open) {
+				const from = id === 'v-d' && t.classList.contains('qs-row') ? 'Suche' : LABEL[s.view];
+				s.idx = ISSUES.findIndex(i => i.iid === +t.dataset.open);
+				s.opened = from; s.view = 'triage'; s.qsOpen = false; s.qs = '';
+			}
+			render();
+		});
+		root.addEventListener('input', e => {
+			if (e.target.matches('[data-search]')) {
+				s.q = e.target.value;
+				root.querySelector('.rows').innerHTML = rowsHtml(s.q); // nur Treffer neu, Fokus bleibt im Feld
+			}
+			if (e.target.matches('[data-qs]')) {
+				s.qs = e.target.value; s.qsOpen = true;
+				const pos = e.target.selectionStart;
+				render();
+				const input = root.querySelector('[data-qs]');
+				input.focus(); input.setSelectionRange(pos, pos);
+			}
+		});
+		root.addEventListener('keydown', e => {
+			if (e.target.matches('[data-qs]') && e.key === 'Enter') {
+				const first = root.querySelector('.qs-row');
+				if (first) first.click();
+			}
+		});
+		render();
+	}
+
+	mount('v-a', { view: 'triage' });
+	mount('v-b', { view: 'team' });
+	mount('v-c', { view: 'liste' });
+	mount('v-d', { view: 'triage', qs: 'label', qsOpen: true });
+</script>
+</body>
+</html>
