@@ -35,6 +35,7 @@
 	import IIssue from '@/interfaces/IIssue';
 	import IUser from '@/interfaces/IUser';
 	import { idFromGid } from '@/utils/idFromGid';
+	import { PRIO_LABELS } from '@/filters/constants';
 
 	interface Column {
 		key: string;
@@ -51,8 +52,6 @@
 	const issues = computed(() => useStore.filteredIssues.value);
 	const users = computed(() => useStore.state.users);
 	const project = computed(() => useStore.state.project);
-
-	const PRIO_LABELS = ['Prio 1', 'Prio 2', 'Prio 3'];
 
 	// Eine Spalte pro Person mit Treffern, plus "Unassigned", falls es unassigned Treffer gibt
 	const columns = computed<Column[]>(() => {

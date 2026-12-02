@@ -18,6 +18,7 @@ const state: UnwrapNestedRefs<{
 	selectedIssueIid: number | null;
 	filterState: FilterState;
 	sortState: SortState;
+	prioUserId: number | null;
 	API_PATH: string
 }> = reactive({
 	labels: {},
@@ -29,6 +30,7 @@ const state: UnwrapNestedRefs<{
 	selectedIssueIid: null,
 	filterState: startFilterState(),
 	sortState: startSortState(),
+	prioUserId: null,
 	API_PATH: import.meta.env.VITE_APP_API_PATH || 'http://localhost/projects/gitlab-triage/backend/api.php',
 })
 
@@ -100,6 +102,11 @@ function setSortState(value: SortState) {
 	state.selectedIssueIid = filteredIssues.value[0]?.iid ?? null
 }
 
+// Person, deren Issues in der Prio-Ansicht bearbeitet werden
+function setPrioUserId(value: number | null) {
+	state.prioUserId = value
+}
+
 function setIssue(index: number, value: IIssue): void {
 	state.issues[index] = value
 }
@@ -146,6 +153,7 @@ export default {
 	setSelectedIssueIid,
 	setFilterState,
 	setSortState,
+	setPrioUserId,
 	setIssue,
 	setIssueByIid,
 	issueCountPerPerson,

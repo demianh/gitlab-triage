@@ -121,6 +121,18 @@
 				</main>
 			</template>
 
+			<!-- Prio: Issues einer Person per Drag & Drop in Prio 1, 2 oder 3 ziehen -->
+			<template v-if="view === 'prio'">
+				<div class="toolbar d-print-none">
+					<div class="container-fluid toolbar__inner">
+						<span class="toolbar__label">Person wählen, dann Issues per Drag &amp; Drop in eine Prio ziehen &middot; zurück nach „Ohne Prio“ entfernt die Prio</span>
+					</div>
+				</div>
+				<main class="container-fluid pt-3">
+					<prio-board @open="goToIssue"></prio-board>
+				</main>
+			</template>
+
 			<!-- Liste: alle gefilterten Issues, durchsuchbar -->
 			<template v-if="view === 'list'">
 				<div class="toolbar d-print-none">
@@ -190,6 +202,7 @@
 	import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 	import FilterButton from "@/components/FilterButton.vue";
 	import EmptyState from "@/components/EmptyState.vue";
+	import PrioBoard from "@/components/PrioBoard.vue";
 	import LoadingScreen from "@/components/LoadingScreen.vue";
 	import ILoadStep from "@/interfaces/ILoadStep";
 	import IssueViewer from "@/components/IssueViewer.vue";
@@ -214,10 +227,11 @@
 
 	const searchInput = ref<HTMLInputElement | null>(null);
 
-	type View = 'triage' | 'team' | 'list' | 'print';
+	type View = 'triage' | 'team' | 'prio' | 'list' | 'print';
 	const TABS: { id: View; label: string }[] = [
 		{ id: 'triage', label: 'Triage' },
 		{ id: 'team', label: 'Team' },
+		{ id: 'prio', label: 'Prio' },
 		{ id: 'list', label: 'Liste' },
 		{ id: 'print', label: 'Drucken' },
 	];
