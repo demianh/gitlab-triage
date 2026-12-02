@@ -58,7 +58,7 @@
 						>+ {{filter.label}}</button>
 					</div>
 				</div>
-				<div class="filter-row filter-row--sort">
+				<div class="filter-row">
 					<div class="filter-row__label">Sortierung</div>
 					<div class="sort">
 						<div class="sort__keys" role="radiogroup" aria-label="Sortieren nach">
@@ -384,12 +384,8 @@
 		gap: 6px;
 	}
 
-	// Sortierung ist kein Filter: etwas abgesetzt, Einfachauswahl statt Chips mit Haken
-	.filter-row--sort {
-		border-top: 1px solid #e9ecef;
-		margin-top: 2px;
-	}
-
+	// Sortierung ist kein Filter: Einfachauswahl statt Chips mit Haken.
+	// Trennlinie kommt von der Zeile darüber (border-bottom), keine eigene.
 	.sort {
 		display: flex;
 		flex-wrap: wrap;
