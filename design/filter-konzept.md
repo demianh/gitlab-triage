@@ -42,7 +42,7 @@ Status: **umgesetzt** (`app/src/filters/`, `FilterButton.vue`, `FilterChip.vue`)
 | Leere Gruppe | filtert nicht |
 | Status-Optionen | fest: New, Ready, Next Release. Andere Status (z.B. In progress) sind nur sichtbar, wenn die Status-Gruppe leer ist |
 | Milestone-Optionen | aktive Milestones aus `/milestones` + „Ohne Milestone“. Das Target Milestone ist mit einem Tag markiert, sonst keine Kopplung |
-| Assignee-Optionen | „Unassigned“ (später einzelne Personen möglich) |
+| Assignee-Optionen | „Unassigned“ und als Gegenstück „Assigned“ (später einzelne Personen möglich) |
 | Zähler am Chip | Treffer mit dieser Option unter den *anderen* aktiven Gruppen (facettiert) |
 | Start | Status = Next Release, sonst leer (wie heute) |
 | Persistenz | keine. Nach einem Reload wieder Startzustand |
