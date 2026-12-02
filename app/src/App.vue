@@ -1,37 +1,44 @@
 <template>
 	<div id="app">
-		<div v-if="loading" class="text-center mt-5">
-			Loading Data from Gitlab ...
-		</div>
-		<template v-else>
-			<!-- App-Leiste: gleich in allen Ansichten, wird nicht gedruckt -->
-			<header class="appbar d-print-none">
-				<div class="appbar__brand">
-					<span class="appbar__logo" aria-hidden="true"></span>
-					GitLab Triage
-				</div>
-				<nav class="appbar__tabs" role="tablist" aria-label="Ansicht">
-					<button
-							v-for="tab in TABS"
-							:key="tab.id"
-							type="button"
-							role="tab"
-							class="appbar__tab"
-							:class="{'appbar__tab--on': view === tab.id}"
-							:aria-selected="view === tab.id"
-							@click="view = tab.id"
-					>{{tab.label}}</button>
-				</nav>
-				<div class="appbar__actions">
+		<!-- App-Leiste: gleich in allen Ansichten, steht auch beim Laden, wird nicht gedruckt -->
+		<header class="appbar d-print-none">
+			<div class="appbar__brand">
+				<span class="appbar__logo" aria-hidden="true"></span>
+				GitLab Triage
+			</div>
+			<nav class="appbar__tabs" role="tablist" aria-label="Ansicht">
+				<button
+						v-for="tab in TABS"
+						:key="tab.id"
+						type="button"
+						role="tab"
+						class="appbar__tab"
+						:class="{'appbar__tab--on': view === tab.id && !loading}"
+						:aria-selected="view === tab.id"
+						:disabled="loading"
+						@click="view = tab.id"
+				>{{tab.label}}</button>
+			</nav>
+			<div class="appbar__actions">
+				<template v-if="loading">
+					<span class="appbar__placeholder appbar__placeholder--filter"></span>
+					<span class="appbar__placeholder"></span>
+				</template>
+				<template v-else>
 					<filter-button v-model="filterState" v-model:sort="sortState" :issues="allIssues" :context="filterContext" align="right"></filter-button>
-					<button type="button" class="btn btn-outline-secondary appbar__reload" title="Alle Issues neu laden" aria-label="Alle Issues neu laden" @click="loadIssues()">
+					<button type="button" class="btn btn-outline-secondary appbar__reload" title="Alle Issues neu laden" aria-label="Alle Issues neu laden" @click="reloadIssues()">
 						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
 							<path d="M13.5 3v3.5H10M13.2 6.4A5.5 5.5 0 1 0 13.5 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
 						</svg>
 					</button>
-				</div>
-			</header>
+				</template>
+			</div>
+		</header>
 
+		<!-- Beim Start und beim Neuladen -->
+		<loading-screen v-if="loading" :caption="loadingCaption" :steps="loadSteps" @retry="retryLoading()"></loading-screen>
+
+		<template v-else>
 			<!-- Triage: ein Issue nach dem anderen -->
 			<template v-if="view === 'triage'">
 				<div class="toolbar d-print-none">
@@ -183,6 +190,8 @@
 	import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 	import FilterButton from "@/components/FilterButton.vue";
 	import EmptyState from "@/components/EmptyState.vue";
+	import LoadingScreen from "@/components/LoadingScreen.vue";
+	import ILoadStep from "@/interfaces/ILoadStep";
 	import IssueViewer from "@/components/IssueViewer.vue";
 	import axios from 'axios';
 	import IIssue from "@/interfaces/IIssue";
@@ -214,7 +223,12 @@
 	];
 
 	const view = ref<View>('triage');
-	const loading = ref(false);
+	// Ladescreen: beim Start alles, beim Neuladen nur die Issues
+	type LoadTask = [label: string, load: () => Promise<unknown>];
+	const loading = ref(true);
+	const loadingCaption = ref('');
+	const loadSteps = ref<ILoadStep[]>([]);
+	let lastLoad: { caption: string; tasks: LoadTask[] } | null = null;
 	const animation = ref('forward');
 	const search = ref('');
 	const assignNotice = ref<AssignNotice | null>(null);
@@ -455,15 +469,53 @@
 		}
 	};
 
-	onMounted(async () => {
+	// Zeigt den Ladescreen, bis alle Schritte fertig sind. Schlägt einer fehl,
+	// bleibt der Ladescreen mit Fehler und "Nochmals versuchen" stehen.
+	async function runLoading(caption: string, tasks: LoadTask[]) {
+		lastLoad = { caption, tasks };
+		loadingCaption.value = caption;
+		loadSteps.value = tasks.map(([label]) => ({ label, status: 'pending' }));
 		loading.value = true;
-		loadUsers();
-		loadLabels();
-		loadProject();
-		await Promise.all([loadMilestones(), loadIssues()]);
-		loading.value = false;
+		const results = await Promise.allSettled(tasks.map(([label, load], index) => load().then(
+			() => {
+				loadSteps.value[index].status = 'done';
+			},
+			(error) => {
+				loadSteps.value[index].status = 'error';
+				console.error('Laden fehlgeschlagen: ' + label, error);
+				throw error;
+			}
+		)));
+		if (results.every(result => result.status === 'fulfilled')) {
+			loading.value = false;
+		}
+	}
 
+	function loadAll() {
+		return runLoading('Daten werden aus GitLab geladen …', [
+			['Personen', loadUsers],
+			['Labels', loadLabels],
+			['Projekt', loadProject],
+			['Milestones', loadMilestones],
+			['Issues', loadIssues],
+		]);
+	}
+
+	function reloadIssues() {
+		return runLoading('Issues werden neu geladen …', [
+			['Issues', loadIssues],
+		]);
+	}
+
+	function retryLoading() {
+		if (lastLoad) {
+			runLoading(lastLoad.caption, lastLoad.tasks);
+		}
+	}
+
+	onMounted(() => {
 		window.addEventListener('keyup', keyHandler);
+		loadAll();
 	});
 
 	onBeforeUnmount(() => {
@@ -568,6 +620,11 @@
 		}
 	}
 
+	.appbar__tab:disabled {
+		color: #ced4da;
+		cursor: default;
+	}
+
 	.appbar__tab--on {
 		color: #212529;
 		font-weight: 600;
@@ -579,6 +636,18 @@
 		align-items: center;
 		gap: 8px;
 		margin-left: auto;
+	}
+
+	// solange geladen wird, statt Filter und Reload
+	.appbar__placeholder {
+		width: 38px;
+		height: 38px;
+		border-radius: .25rem;
+		background: #f1f3f5;
+	}
+
+	.appbar__placeholder--filter {
+		width: 160px;
 	}
 
 	.appbar__reload {

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ladeanimation</title>
+<style>
+	:root { --muted:#6c757d; --accent:#007bff; --ink:#1b2733; }
+	html, body { background:#eceef1; margin:0; }
+	body { font-family:'Avenir', Helvetica, Arial, sans-serif; color:#2c3e50; -webkit-font-smoothing:antialiased; }
+	.doc { max-width:1200px; margin:0 auto; padding:40px 16px 96px; }
+	code { font-size:12px; color:#c7254e; background:#f9f2f4; padding:1px 4px; border-radius:3px; }
+
+	/* ---------- Dokument ---------- */
+	.eyebrow { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+	h1 { font-size:34px; font-weight:700; margin:6px 0 8px; color:var(--ink); }
+	.lede { font-size:17px; color:#495057; max-width:820px; margin:0; }
+	.reco { background:#fff; border:1px solid #cfe2ff; border-left:4px solid var(--accent); border-radius:8px; padding:14px 18px; margin:22px 0 0; font-size:15px; color:#343a40; }
+	.reco b { color:var(--ink); }
+	section { margin-top:52px; }
+	section > h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; margin:0 0 8px; }
+	.hint { font-size:14px; color:#495057; margin:0 0 14px; max-width:900px; }
+
+	/* ---------- Vorschau im Kontext ---------- */
+	.controls { display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; margin-bottom:12px; font-size:14px; color:#495057; }
+	.seg { display:inline-flex; background:#fff; border:1px solid #dee2e6; border-radius:8px; padding:3px; gap:2px; }
+	.seg button { border:0; background:transparent; color:#495057; font:inherit; font-size:14px; font-weight:500; padding:5px 12px; border-radius:6px; cursor:pointer; }
+	.seg button:hover { background:#f1f3f5; color:#212529; }
+	.seg button.on { background:var(--ink); color:#fff; }
+	.controls label { display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+
+	.frame { background:#fff; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 10px 30px rgba(20,30,40,.08); overflow:hidden; }
+	.frame-bar { height:30px; background:#f3f4f6; border-bottom:1px solid #e5e7eb; display:flex; align-items:center; gap:6px; padding:0 12px; font-size:11px; color:#9aa1a9; }
+	.frame-bar i { width:9px; height:9px; border-radius:50%; background:#d9dce0; display:inline-block; }
+	.frame-bar span { margin-left:8px; }
+	.sk-appbar { display:flex; align-items:center; gap:24px; height:56px; padding:0 20px; border-bottom:1px solid #e9ecef; }
+	.sk-brand { display:flex; align-items:center; gap:8px; font-weight:700; color:var(--ink); white-space:nowrap; }
+	.sk-logo { width:22px; height:22px; border-radius:6px; background:linear-gradient(135deg, #fc6d26, #e24329); }
+	.sk-tabs { display:flex; gap:22px; }
+	.sk-tabs span { color:#ced4da; font-size:15px; }
+	.sk-right { margin-left:auto; display:flex; gap:8px; }
+	.sk-pill { width:150px; height:38px; border-radius:4px; background:#f1f3f5; }
+	.sk-sq { width:38px; height:38px; border-radius:4px; background:#f1f3f5; }
+	.ctx { min-height:440px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:30px 16px; }
+	.ctx .ld { width:300px; height:auto; }
+	.caption { font-size:14px; color:#868e96; }
+	.no-caption .caption { display:none; }
+
+	.steps { display:none; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:6px; }
+	.with-steps .steps { display:flex; }
+	.step { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px 0 8px; border-radius:13px; background:#f1f3f5; color:#868e96; font-size:12px; transition:background .2s, color .2s; }
+	.step.done { background:#ebf7ef; color:#1e5631; }
+	.step .spin { width:11px; height:11px; border-radius:50%; border:2px solid #ced4da; border-top-color:var(--accent); animation:spin .8s linear infinite; }
+	.step.done .spin { display:none; }
+	.step .ok { display:none; color:#28a745; font-weight:700; }
+	.step.done .ok { display:inline; }
+	@keyframes spin { to { transform:rotate(360deg); } }
+
+	/* ---------- Varianten ---------- */
+	.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap:20px; }
+	.card { background:#fff; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 6px 20px rgba(20,30,40,.06); overflow:hidden; display:flex; flex-direction:column; }
+	.card.on { box-shadow:0 0 0 2px var(--accent), 0 6px 20px rgba(20,30,40,.08); }
+	.stage { height:210px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid #f1f3f5; cursor:pointer; }
+	.stage .ld { width:250px; height:auto; }
+	.card-body { padding:14px 18px 16px; font-size:14px; color:#495057; display:flex; flex-direction:column; gap:8px; flex:1; }
+	.card-head { display:flex; align-items:baseline; gap:10px; }
+	.card-head h3 { font-size:18px; font-weight:700; color:var(--ink); margin:0; }
+	.tag { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:var(--accent); border-radius:4px; padding:2px 6px; }
+	.tag.alt { background:#6c757d; }
+	.card-body p { margin:0; }
+	.meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; padding-top:4px; }
+	.meta span { font-size:12px; background:#f1f3f5; color:#495057; border-radius:4px; padding:2px 7px; }
+	.link { border:0; background:none; padding:0; font:inherit; font-size:13px; color:var(--accent); cursor:pointer; align-self:flex-start; }
+	.link:hover { text-decoration:underline; }
+
+	.notes { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+	.notes li { background:#fff; border:1px solid #e3e6ea; border-radius:8px; padding:12px 14px; font-size:14px; color:#495057; }
+	.notes b { display:block; color:var(--ink); margin-bottom:2px; }
+	.btn-demo { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border:1px solid #6c757d; border-radius:4px; background:#fff; vertical-align:middle; margin:6px 6px 0 0; }
+	.btn-demo svg { width:28px; height:auto; }
+	.questions { background:#fff; border-radius:8px; padding:16px 18px 8px 40px; font-size:14px; color:#495057; margin:0; }
+	.questions li { margin-bottom:8px; }
+	.questions b { color:var(--ink); }
+
+	/* =========================================================
+	   Animationen – reines SVG + CSS, so 1:1 in eine Vue-Komponente übertragbar
+	   ========================================================= */
+	.ld * { transform-box:fill-box; transform-origin:center; }
+
+	/* A · Sortieren: Karten fliegen vom Stapel in die Spalten */
+	.ld-a__card { animation:3.6s cubic-bezier(.45,0,.2,1) infinite; }
+	.ld-a__c1 { animation-name:ld-a-1; }
+	.ld-a__c2 { animation-name:ld-a-2; }
+	.ld-a__c3 { animation-name:ld-a-3; }
+	@keyframes ld-a-1 {
+		0%, 4%   { transform:translate(0, 0) scale(1); opacity:1; }
+		9%       { transform:translate(0, -8px) scale(1.08); }
+		16%      { transform:translate(44px, -22px) scale(1.08); }
+		24%, 86% { transform:translate(88px, -8px) scale(1); opacity:1; }
+		95%, 100%{ transform:translate(88px, -8px) scale(1); opacity:0; }
+	}
+	@keyframes ld-a-2 {
+		0%, 29%  { transform:translate(0, 0) scale(1); opacity:1; }
+		34%      { transform:translate(0, -8px) scale(1.08); }
+		41%      { transform:translate(86px, -46px) scale(1.08); }
+		49%, 86% { transform:translate(172px, -34px) scale(1); opacity:1; }
+		95%, 100%{ transform:translate(172px, -34px) scale(1); opacity:0; }
+	}
+	@keyframes ld-a-3 {
+		0%, 54%  { transform:translate(0, 0) scale(1); opacity:1; }
+		59%      { transform:translate(0, -8px) scale(1.08); }
+		66%      { transform:translate(65px, -14px) scale(1.08); }
+		74%, 86% { transform:translate(130px, 18px) scale(1); opacity:1; }
+		95%, 100%{ transform:translate(130px, 18px) scale(1); opacity:0; }
+	}
+	.ld-a__av { animation:3.6s ease-out infinite; }
+	.ld-a__av1 { animation-name:ld-a-bump1; }
+	.ld-a__av2 { animation-name:ld-a-bump2; }
+	.ld-a__av3 { animation-name:ld-a-bump3; }
+	@keyframes ld-a-bump1 { 0%, 23% { transform:scale(1); } 27% { transform:scale(1.4); } 33%, 100% { transform:scale(1); } }
+	@keyframes ld-a-bump3 { 0%, 48% { transform:scale(1); } 52% { transform:scale(1.4); } 58%, 100% { transform:scale(1); } }
+	@keyframes ld-a-bump2 { 0%, 73% { transform:scale(1); } 77% { transform:scale(1.4); } 83%, 100% { transform:scale(1); } }
+
+	/* B · Trichter: graue Punkte rein, Treffer in Statusfarbe raus */
+	.ld-b__dot { animation:2.4s cubic-bezier(.5,0,.6,1) infinite; animation-name:ld-b-pass; }
+	.ld-b__dot.out { animation-name:ld-b-stuck; }
+	@keyframes ld-b-pass {
+		0%   { transform:translate(var(--x), -8px); opacity:0; fill:#adb5bd; }
+		10%  { opacity:1; }
+		35%  { transform:translate(var(--x), 40px); fill:#adb5bd; }
+		58%  { transform:translate(120px, 78px); fill:#adb5bd; }
+		70%  { transform:translate(120px, 104px); fill:var(--c); opacity:1; }
+		100% { transform:translate(120px, 142px); fill:var(--c); opacity:0; }
+	}
+	@keyframes ld-b-stuck {
+		0%   { transform:translate(var(--x), -8px); opacity:0; }
+		10%  { opacity:1; }
+		35%  { transform:translate(var(--x), 40px) scale(1); opacity:1; }
+		50%  { transform:translate(calc((var(--x) + 120px) / 2), 58px) scale(.6); opacity:0; }
+		100% { transform:translate(calc((var(--x) + 120px) / 2), 58px) scale(.6); opacity:0; }
+	}
+
+	/* C · Kartenstapel: Karte erscheint, wird zugewiesen, nach rechts weggewischt */
+	.ld-c__card { animation:ld-c-deal 3.2s cubic-bezier(.45,0,.25,1) infinite; transform-origin:50% 100%; }
+	.ld-c__card > rect:first-child { filter:drop-shadow(0 4px 8px rgba(0,0,0,.08)); }
+	.ld-c__b, .ld-c__b .ld-c__assign, .ld-c__b .ld-c__name { animation-delay:-1.6s; }
+	@keyframes ld-c-deal {
+		0%, 12%   { opacity:0; transform:translate(0, -7px) rotate(0deg) scale(.92); }
+		24%       { opacity:1; transform:translate(0, 0) rotate(0deg) scale(1); }
+		50%       { opacity:1; transform:translate(0, 0) rotate(0deg) scale(1); }
+		62%, 100% { opacity:0; transform:translate(95px, -12px) rotate(16deg) scale(1); }
+	}
+	.ld-c__assign { animation:ld-c-assign 3.2s ease-out infinite; }
+	@keyframes ld-c-assign { 0%, 30% { transform:scale(0); } 36% { transform:scale(1.3); } 40%, 100% { transform:scale(1); } }
+	.ld-c__name { animation:ld-c-name 3.2s ease-out infinite; }
+	@keyframes ld-c-name { 0%, 33% { opacity:0; } 40%, 100% { opacity:1; } }
+
+	/* D · Git-Graph: Branch zweigt ab, wird gemergt, Commits leuchten auf (Knoten-Keyframes werden unten erzeugt) */
+	.ld-d__line { stroke-dasharray:100; animation:3s linear infinite; }
+	.ld-d__main { animation-name:ld-d-main; }
+	.ld-d__branch { animation-name:ld-d-branch; }
+	@keyframes ld-d-main   { 0% { stroke-dashoffset:100; opacity:1; } 70%, 84% { stroke-dashoffset:0; opacity:1; } 94%, 100% { stroke-dashoffset:0; opacity:0; } }
+	@keyframes ld-d-branch { 0%, 15% { stroke-dashoffset:100; opacity:1; } 50%, 84% { stroke-dashoffset:0; opacity:1; } 94%, 100% { stroke-dashoffset:0; opacity:0; } }
+	.ld-d__node { animation:3s ease-out infinite; }
+
+	/* E · Status-Pillen: New, Ready, Next Release hüpfen nacheinander */
+	.ld-e__pill { animation:ld-e-hop 1.2s ease-in-out infinite; }
+	@keyframes ld-e-hop {
+		0%, 60%, 100% { transform:translateY(0); opacity:.35; }
+		25%           { transform:translateY(-16px); opacity:1; }
+		42%           { transform:translateY(0); opacity:1; }
+	}
+
+	/* Wer Bewegung reduziert hat, sieht ein ruhiges Standbild */
+	@media (prefers-reduced-motion: reduce) {
+		.ld * { animation:none !important; }
+	}
+</style>
+</head>
+<body>
+<div class="doc">
+
+	<header>
+		<div class="eyebrow">GitLab Triage · Design-Entwurf · Dezember 2026</div>
+		<h1>Ladeanimation</h1>
+		<p class="lede">Fünf Vorschläge statt „Loading Data from Gitlab …“. Alle sind reines SVG mit CSS, ohne Bibliothek, und erzählen ein Stück von dem, was das Tool macht.</p>
+		<div class="reco"><b>Entschieden: A · Sortieren</b> für beide Ladescreens – beim Start (Personen, Labels, Projekt, Milestones, Issues) und beim Neuladen über den Reload-Button (nur Issues), jeweils mit Ladeschritten und kurzem Text. Schlägt ein Schritt fehl, bleibt der Screen mit „Nochmals versuchen“ stehen. Umgesetzt in <code>LoadingAnimation.vue</code> und <code>LoadingScreen.vue</code>.</div>
+	</header>
+
+	<section>
+		<h2>Im Kontext</h2>
+		<div class="controls">
+			<div class="seg" id="pick" role="tablist" aria-label="Variante"></div>
+			<label><input type="checkbox" id="opt-caption" checked> Kurzer Text darunter</label>
+			<label><input type="checkbox" id="opt-steps"> Ladeschritte anzeigen</label>
+		</div>
+		<div class="frame">
+			<div class="frame-bar"><i></i><i></i><i></i><span>localhost · gitlab-triage · App startet</span></div>
+			<div class="sk-appbar">
+				<span class="sk-brand"><span class="sk-logo"></span>GitLab Triage</span>
+				<span class="sk-tabs"><span>Triage</span><span>Team</span><span>Liste</span><span>Drucken</span></span>
+				<span class="sk-right"><span class="sk-pill"></span><span class="sk-sq"></span></span>
+			</div>
+			<div class="ctx" id="ctx" role="status" aria-live="polite">
+				<div id="ctx-anim"></div>
+				<div class="caption">Issues werden aus GitLab geladen …</div>
+				<div class="steps" id="steps"></div>
+			</div>
+		</div>
+		<p class="hint" style="margin-top:10px">Die App-Leiste steht schon während des Ladens (Tabs noch ausgegraut). So springt das Layout nicht, wenn die Daten da sind.</p>
+	</section>
+
+	<section>
+		<h2>Varianten</h2>
+		<p class="hint">Klick auf eine Animation zeigt sie oben im Kontext.</p>
+		<div class="grid" id="grid"></div>
+	</section>
+
+	<section>
+		<h2>Details für alle Varianten</h2>
+		<ul class="notes">
+			<li><b>Reduzierte Bewegung</b>Bei <code>prefers-reduced-motion</code> stehen die Animationen still und zeigen ein ruhiges Standbild.</li>
+			<li><b>Screenreader</b>Container mit <code>role="status"</code>, das SVG ist <code>aria-hidden</code>. Der kurze Text bleibt (sichtbar oder nur für Screenreader).</li>
+			<li><b>Ladeschritte <span style="font-weight:400;color:#868e96">optional</span></b>Personen, Labels, Projekt, Milestones und Issues werden einzeln abgehakt. Zeigt, dass es an den Issues liegt, wenn es dauert.</li>
+			<li><b>Reload mit Rückmeldung</b>„Alle Issues neu laden“ zeigt jetzt denselben Ladescreen (nur Schritt „Issues“). Alternative wäre E klein im Button gewesen:
+				<div><span class="btn-demo" id="btn-demo"></span><span class="btn-demo"><svg viewBox="0 0 16 16" width="15" height="15" style="width:15px"><path d="M13.5 3v3.5H10M13.2 6.4A5.5 5.5 0 1 0 13.5 10" fill="none" stroke="#6c757d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+			</li>
+			<li><b>Umsetzung</b>Eine Komponente <code>LoadingAnimation.vue</code> mit dem SVG und den Keyframes, etwa 60 Zeilen. Keine neue Abhängigkeit.</li>
+			<li><b>Kurze Ladezeit</b>Erst nach ~300 ms einblenden, sonst blitzt die Animation bei schnellem Laden nur kurz auf.</li>
+		</ul>
+	</section>
+
+	<section>
+		<h2>Zu entscheiden</h2>
+		<ol class="questions">
+			<li><b>Variante:</b> A für Start und Neuladen – umgesetzt.</li>
+			<li><b>Ladeschritte:</b> ja – umgesetzt.</li>
+			<li><b>Text darunter:</b> vorerst klein und grau behalten.</li>
+		</ol>
+	</section>
+</div>
+
+<script>
+	// ---------- SVG-Bausteine ----------
+	const miniCard = (x, y, c) =>
+		`<rect x="${x}" y="${y}" width="34" height="22" rx="3" fill="#fff" stroke="#ced4da"/>` +
+		`<rect x="${x}" y="${y}" width="3.5" height="22" rx="1.5" fill="${c}"/>` +
+		`<rect x="${x + 8}" y="${y + 6}" width="20" height="3" rx="1.5" fill="#adb5bd"/>` +
+		`<rect x="${x + 8}" y="${y + 12}" width="13" height="3" rx="1.5" fill="#dee2e6"/>`;
+
+	const bigCard = (cls, status, avatar) => `<g class="ld-c__card ld-c__${cls}">
+		<rect x="60" y="44" width="120" height="76" rx="8" fill="#fff" stroke="#dee2e6"/>
+		<rect x="140" y="52" width="32" height="10" rx="5" fill="${status}"/>
+		<rect x="70" y="54" width="58" height="5" rx="2.5" fill="#495057"/>
+		<rect x="70" y="64" width="40" height="5" rx="2.5" fill="#495057"/>
+		<rect x="70" y="79" width="96" height="3" rx="1.5" fill="#e9ecef"/>
+		<rect x="70" y="86" width="80" height="3" rx="1.5" fill="#e9ecef"/>
+		<g class="ld-c__assign"><circle cx="78" cy="105" r="7" fill="${avatar}"/><path d="M74.6 105.2l2.4 2.3 4.4-4.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+		<rect class="ld-c__name" x="90" y="103.5" width="34" height="3" rx="1.5" fill="#ced4da"/>
+	</g>`;
+
+	// Git-Graph-Knoten: [x, y, Startzeit in %, Art]
+	const NODES = [
+		[34, 95, 4, 'main'], [60, 95, 13, 'main'],
+		[104, 55, 29, 'branch'], [120, 55, 32.5, 'branch'], [136, 55, 36, 'branch'],
+		[180, 95, 56, 'merge'], [206, 95, 65, 'done'],
+	];
+	const node = ([x, y, , kind], i) => {
+		const cls = `ld-d__node ld-d__n${i}`;
+		if (kind === 'done') return `<g class="${cls}"><circle cx="${x}" cy="${y}" r="9" fill="#28a745"/><path d="M${x - 4} ${y}l2.8 2.7 5-5.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+		if (kind === 'merge') return `<circle class="${cls}" cx="${x}" cy="${y}" r="7" fill="#fc6d26" stroke="#fff" stroke-width="2"/>`;
+		const color = kind === 'branch' ? '#fc6d26' : '#1f75cb';
+		return `<circle class="${cls}" cx="${x}" cy="${y}" r="5.5" fill="#fff" stroke="${color}" stroke-width="3"/>`;
+	};
+	// pro Knoten eigene Keyframes: erscheint zu seiner Zeit, alle verschwinden gemeinsam
+	document.head.insertAdjacentHTML('beforeend', `<style>${NODES.map(([, , t], i) => `
+		.ld-d__n${i} { animation-name:ld-d-n${i}; }
+		@keyframes ld-d-n${i} { 0%, ${t}% { transform:scale(0); opacity:1; } ${t + 4}% { transform:scale(1.4); } ${t + 8}%, 84% { transform:scale(1); opacity:1; } 94%, 100% { transform:scale(1); opacity:0; } }`).join('')}</style>`);
+
+	const BRANCH = 'M60 95C78 95 74 55 92 55H148C166 55 162 95 180 95';
+
+	const SVG = {
+		a: `<svg class="ld ld-a" viewBox="0 0 240 150" aria-hidden="true">
+			${[106, 148, 190].map(x => `<rect x="${x}" y="32" width="38" height="108" rx="6" fill="#f8f9fa" stroke="#e9ecef"/>`).join('')}
+			<circle class="ld-a__av ld-a__av1" cx="125" cy="18" r="7" fill="#e8590c"/>
+			<circle class="ld-a__av ld-a__av2" cx="167" cy="18" r="7" fill="#1c7ed6"/>
+			<circle class="ld-a__av ld-a__av3" cx="209" cy="18" r="7" fill="#2f9e44"/>
+			${miniCard(108, 38, '#1f75cb')}${miniCard(150, 38, '#28a745')}${miniCard(150, 64, '#1f75cb')}
+			<rect x="26" y="80" width="34" height="22" rx="3" fill="#f1f3f5" stroke="#dee2e6"/>
+			<rect x="23" y="76" width="34" height="22" rx="3" fill="#fff" stroke="#dee2e6"/>
+			<g class="ld-a__card ld-a__c3">${miniCard(20, 72, '#28a745')}</g>
+			<g class="ld-a__card ld-a__c2">${miniCard(20, 72, '#737278')}</g>
+			<g class="ld-a__card ld-a__c1">${miniCard(20, 72, '#1f75cb')}</g>
+		</svg>`,
+
+		b: `<svg class="ld ld-b" viewBox="0 0 240 150" aria-hidden="true">
+			${[
+				{ x: 92, c: '#1f75cb', d: 0 },
+				{ x: 146, c: '#28a745', d: -0.4 },
+				{ x: 106, out: true, d: -0.8 },
+				{ x: 134, c: '#737278', d: -1.2 },
+				{ x: 98, c: '#28a745', d: -1.6 },
+				{ x: 150, out: true, d: -2.0 },
+			].map(p => `<circle class="ld-b__dot${p.out ? ' out' : ''}" r="5" fill="#adb5bd" style="--x:${p.x}px;--c:${p.c || '#adb5bd'};animation-delay:${p.d}s"/>`).join('')}
+			<path d="M77.75 34.25H162.25L129.75 73.9V102.5L110.25 112.25V73.9Z" fill="rgba(0,123,255,.08)" stroke="#007bff" stroke-width="3" stroke-linejoin="round"/>
+		</svg>`,
+
+		c: `<svg class="ld ld-c" viewBox="0 0 240 150" aria-hidden="true">
+			<rect x="74" y="30" width="92" height="76" rx="8" fill="#f1f3f5" stroke="#e9ecef"/>
+			<rect x="67" y="37" width="106" height="76" rx="8" fill="#f8f9fa" stroke="#e9ecef"/>
+			${bigCard('a', '#28a745', '#e8590c')}
+			${bigCard('b', '#1f75cb', '#1c7ed6')}
+		</svg>`,
+
+		d: `<svg class="ld ld-d" viewBox="0 0 240 150" aria-hidden="true">
+			<path d="M20 95H220" stroke="#f1f3f5" stroke-width="4" stroke-linecap="round" fill="none"/>
+			<path d="${BRANCH}" stroke="#f1f3f5" stroke-width="4" stroke-linecap="round" fill="none"/>
+			<path class="ld-d__line ld-d__main" pathLength="100" d="M20 95H220" stroke="#1f75cb" stroke-width="4" stroke-linecap="round" fill="none"/>
+			<path class="ld-d__line ld-d__branch" pathLength="100" d="${BRANCH}" stroke="#fc6d26" stroke-width="4" stroke-linecap="round" fill="none"/>
+			${NODES.map(node).join('')}
+		</svg>`,
+
+		e: `<svg class="ld ld-e" viewBox="0 0 240 150" aria-hidden="true">
+			<rect class="ld-e__pill" x="57" y="69" width="34" height="12" rx="6" fill="#737278"/>
+			<rect class="ld-e__pill" x="103" y="69" width="34" height="12" rx="6" fill="#1f75cb" style="animation-delay:.16s"/>
+			<rect class="ld-e__pill" x="149" y="69" width="34" height="12" rx="6" fill="#28a745" style="animation-delay:.32s"/>
+		</svg>`,
+	};
+
+	const VARIANTS = [
+		{ id: 'a', name: 'A · Sortieren', tag: 'Umgesetzt', loop: '3,6 s',
+			text: 'Issues fliegen nacheinander vom Stapel in die Spalten der Personen, der Avatar wippt beim Landen. Erzählt in drei Sekunden, was das Tool macht.',
+			fit: ['Triage', 'Team-Ansicht', 'Statusfarben'] },
+		{ id: 'b', name: 'B · Trichter', loop: '2,4 s',
+			text: 'Graue Punkte fallen in den Trichter, einige bleiben hängen, die anderen kommen unten in Statusfarbe heraus. Gleiche Form wie das Symbol im Filter-Button.',
+			fit: ['Filter-Symbol', 'Statusfarben'] },
+		{ id: 'c', name: 'C · Kartenstapel', loop: '3,2 s',
+			text: 'Eine Issue-Karte nach der anderen: erscheint, bekommt eine Person zugewiesen und wird nach rechts weggewischt – genau der Ablauf in der Triage.',
+			fit: ['Triage', 'Zuweisen', 'Weiter'] },
+		{ id: 'd', name: 'D · Git-Graph', loop: '3 s',
+			text: 'Ein Branch zweigt ab und wird gemergt, die Commits leuchten nacheinander auf, am Ende ein grüner Haken. Starker GitLab-Bezug, aber wenig Triage.',
+			fit: ['GitLab', 'Pipeline'] },
+		{ id: 'e', name: 'E · Status-Pillen', tag: 'Für Buttons', alt: true, loop: '1,2 s',
+			text: 'Drei Pillen in den Farben von New, Ready und Next Release hüpfen nacheinander. Klein und ruhig, passt auch in einen Button oder neben einen Text.',
+			fit: ['Statusfarben', 'Kompakt'] },
+	];
+
+	// ---------- Varianten-Karten ----------
+	const grid = document.getElementById('grid');
+	grid.innerHTML = VARIANTS.map(v => `
+		<article class="card" data-id="${v.id}">
+			<div class="stage" data-pick="${v.id}" title="Oben im Kontext zeigen">${SVG[v.id]}</div>
+			<div class="card-body">
+				<div class="card-head"><h3>${v.name}</h3>${v.tag ? `<span class="tag${v.alt ? ' alt' : ''}">${v.tag}</span>` : ''}</div>
+				<p>${v.text}</p>
+				<div class="meta">${v.fit.map(f => `<span>${f}</span>`).join('')}<span>Schleife ${v.loop}</span></div>
+				<button class="link" data-pick="${v.id}">Im Kontext ansehen ↑</button>
+			</div>
+		</article>`).join('');
+
+	// ---------- Vorschau im Kontext ----------
+	const pick = document.getElementById('pick');
+	pick.innerHTML = VARIANTS.map(v => `<button data-pick="${v.id}" role="tab">${v.name.split(' · ')[1]}</button>`).join('');
+	function select(id, scroll) {
+		document.getElementById('ctx-anim').innerHTML = SVG[id];
+		pick.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pick === id));
+		grid.querySelectorAll('.card').forEach(c => c.classList.toggle('on', c.dataset.id === id));
+		if (scroll) document.getElementById('ctx').scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
+	document.addEventListener('click', e => {
+		const t = e.target.closest('[data-pick]');
+		if (t) select(t.dataset.pick, !!t.closest('#grid'));
+	});
+	select('a');
+
+	const ctx = document.getElementById('ctx');
+	document.getElementById('opt-caption').addEventListener('change', e => ctx.classList.toggle('no-caption', !e.target.checked));
+	document.getElementById('opt-steps').addEventListener('change', e => ctx.classList.toggle('with-steps', e.target.checked));
+
+	// Ladeschritte simulieren: Issues brauchen am längsten
+	const STEPS = [['Personen', 400], ['Labels', 550], ['Projekt', 500], ['Milestones', 800], ['Issues', 3400]];
+	const steps = document.getElementById('steps');
+	steps.innerHTML = STEPS.map(([name]) => `<span class="step"><span class="spin"></span><span class="ok">✓</span>${name}</span>`).join('');
+	function runSteps() {
+		const els = [...steps.children];
+		els.forEach(el => el.classList.remove('done'));
+		STEPS.forEach(([, ms], i) => setTimeout(() => els[i].classList.add('done'), ms));
+		setTimeout(runSteps, Math.max(...STEPS.map(s => s[1])) + 1500);
+	}
+	runSteps();
+
+	// Mini-Version von E im Reload-Button
+	document.getElementById('btn-demo').innerHTML = SVG.e.replace('viewBox="0 0 240 150"', 'viewBox="50 50 140 50"');
+</script>
+</body>
+</html>
