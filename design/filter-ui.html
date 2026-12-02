@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Triage Filter-Entwurf</title>
+<!-- gleiche Bootstrap-Version wie app/index.html -->
+<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+<style>
+	:root { --muted:#6c757d; --accent:#007bff; }
+	html, body { background:#eceef1; }
+	body { font-family:'Avenir', Helvetica, Arial, sans-serif; color:#2c3e50; -webkit-font-smoothing:antialiased; }
+	.doc { max-width:1200px; margin:0 auto; padding:40px 16px 96px; }
+
+	/* ---------- Dokument ---------- */
+	.eyebrow { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+	.doc h1 { font-size:34px; font-weight:700; margin:6px 0 8px; color:#1b2733; }
+	.lede { font-size:17px; color:#495057; max-width:780px; }
+	.goals { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; margin:24px 0 16px; }
+	.goal { background:#fff; border-radius:8px; padding:12px 14px; border:1px solid #e3e6ea; }
+	.goal b { display:block; font-size:14px; color:#1b2733; }
+	.goal span { font-size:13px; color:var(--muted); }
+	.today { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; font-size:13px; color:#495057; background:#fff8e6; border:1px solid #f3e3b5; border-radius:8px; padding:10px 14px; }
+	.today-tag { font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#8a6d00; }
+	.today select { font-size:12px; padding:1px 4px; }
+	.today-note { color:#6c5a1e; flex:1 1 320px; }
+	section { margin-top:56px; }
+	section > h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; margin-bottom:6px; }
+	.hint { font-size:14px; color:#495057; margin-bottom:14px; max-width:900px; }
+	.frame { background:#fff; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 10px 30px rgba(20,30,40,.08); overflow:hidden; }
+	.frame-bar { height:30px; background:#f3f4f6; border-bottom:1px solid #e5e7eb; display:flex; align-items:center; gap:6px; padding:0 12px; font-size:11px; color:#9aa1a9; }
+	.frame-bar i { width:9px; height:9px; border-radius:50%; background:#d9dce0; display:inline-block; }
+	.frame-bar span { margin-left:8px; }
+	.app { padding:20px 24px 12px; }
+
+	.decisions { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:10px 28px; margin:22px 0 0; padding:0; list-style:none; counter-reset:d; }
+	.decisions li { counter-increment:d; position:relative; padding-left:30px; font-size:14px; color:#495057; }
+	.decisions li::before { content:counter(d); position:absolute; left:0; top:1px; width:20px; height:20px; border-radius:50%; background:#1b2733; color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+	.decisions b { color:#1b2733; }
+
+	/* ---------- Filter-Button (zugeklappt) ---------- */
+	.fwrap { position:relative; display:inline-block; }
+	.fbtn { display:inline-flex; align-items:center; gap:8px; height:38px; max-width:400px; padding:0 10px 0 12px; border:1px solid #ced4da; border-radius:.25rem; background:#fff; color:#495057; font-family:inherit; font-size:1rem; cursor:pointer; transition:border-color .15s, box-shadow .15s, background-color .15s; }
+	.fbtn:hover { border-color:#adb5bd; }
+	.fbtn:focus { outline:none; }
+	.fbtn:focus-visible, .fbtn[aria-expanded="true"] { border-color:#80bdff; box-shadow:0 0 0 .2rem rgba(0,123,255,.25); }
+	.fbtn.is-active { border-color:#80bdff; background:#f1f7ff; }
+	.fbtn .ic { color:#868e96; flex:none; }
+	.fbtn.is-active .ic { color:var(--accent); }
+	.fbtn .sum { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#212529; }
+	.fbtn .caret { flex:none; opacity:.55; }
+
+	/* ---------- Filter-Panel (aufgeklappt) ---------- */
+	.fpanel { position:absolute; top:calc(100% + 10px); left:0; z-index:30; width:600px; max-width:calc(100vw - 64px); background:#fff; border:1px solid #dee2e6; border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.16); text-align:left; }
+	.fpanel::before { content:""; position:absolute; top:-7px; left:26px; width:12px; height:12px; background:#fff; border-left:1px solid #dee2e6; border-top:1px solid #dee2e6; transform:rotate(45deg); }
+	.fpanel-head { display:flex; justify-content:space-between; align-items:center; padding:12px 16px 2px; }
+	.fpanel-head b { font-size:15px; color:#1b2733; }
+	.fpanel-body { padding:0 16px 6px; }
+	.frow { display:grid; grid-template-columns:104px 1fr; gap:10px; padding:10px 0; border-bottom:1px solid #f1f3f5; align-items:start; }
+	.frow:last-child { border-bottom:0; }
+	.frow-label { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#868e96; padding-top:8px; display:flex; align-items:center; gap:4px; }
+	.frow-chips { display:flex; flex-wrap:wrap; gap:6px; }
+	.fpanel-foot { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; background:#f8f9fa; border-top:1px solid #e9ecef; border-radius:0 0 10px 10px; font-size:13px; color:#6c757d; }
+	.fpanel-foot b { color:#212529; }
+
+	.fchip { --c:#495057; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 6px 0 9px; border:1px solid #ced4da; border-radius:14px; background:#fff; color:#495057; font-family:inherit; font-size:13px; font-weight:500; line-height:1; cursor:pointer; white-space:nowrap; transition:background-color .12s, border-color .12s; }
+	.fchip:hover { border-color:#adb5bd; }
+	.fchip:focus { outline:none; }
+	.fchip:focus-visible { box-shadow:0 0 0 3px rgba(0,123,255,.3); }
+	.fchip.on { border-color:var(--c); background:color-mix(in srgb, var(--c) 10%, #fff); color:#212529; }
+	.fchip.zero { color:#adb5bd; }
+	.fchip.zero .mark { opacity:.45; }
+	.fchip-more { border-style:dashed; background:transparent; color:#495057; padding:0 11px; }
+	.fchip-more:hover { background:#fff; }
+	.fchip-more.is-disabled { color:#adb5bd; cursor:default; }
+	.fchip-more.is-disabled:hover { border-color:#ced4da; background:transparent; }
+	.mark { flex:none; width:14px; height:14px; border-radius:50%; border:2px solid var(--c); display:inline-flex; align-items:center; justify-content:center; }
+	.on > .mark { background:var(--c); }
+	.n { min-width:20px; height:18px; padding:0 6px; border-radius:9px; background:#f1f3f5; color:#6c757d; font-size:11px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+	.on > .n { background:var(--c); color:#fff; }
+	.fbtn.is-active .n { background:var(--accent); color:#fff; }
+	.tag { font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#1f75cb; background:#e7f1fb; border-radius:4px; padding:2px 5px; }
+	.tag-muted { color:#868e96; background:#f1f3f5; }
+	.fgroup-x { border:0; background:none; color:#adb5bd; font-size:16px; line-height:1; padding:0 2px; cursor:pointer; margin-top:-1px; }
+	.fgroup-x:hover { color:#dc3545; }
+	.linkbtn { border:0; background:none; padding:0; color:var(--accent); font-size:13px; cursor:pointer; font-family:inherit; }
+	.linkbtn:hover { text-decoration:underline; }
+
+	/* ---------- App-Rahmen (nachgebaut aus App.vue / IssueViewer.vue / IssueList.vue) ---------- */
+	.hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+	.hdr-mid { display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; }
+	.hdr-mid select { width:auto; }
+	.hdr-center { justify-content:center; }
+	.actions { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; padding-top:18px; }
+	.actions .btn { padding:4px 10px; font-size:14px; }
+	.av { display:inline-flex; width:18px; height:18px; border-radius:50%; color:#fff; font-size:8px; font-weight:700; align-items:center; justify-content:center; vertical-align:-3px; margin-right:5px; }
+	.issue { margin:20px 0 8px; box-shadow:1px 1px 18px rgba(0,0,0,.14); border-radius:10px; padding:28px 36px; min-height:250px; }
+	.st-pill { --c:#6c757d; float:right; border:1px solid var(--c); color:var(--c); font-weight:bold; font-size:12px; padding:4px 8px; border-radius:5px; margin-left:12px; }
+	.st-pill.active { background:#28a745; border-color:#28a745; color:#fff; }
+	.issue h3 { font-size:24px; margin:0 0 6px; }
+	.badge-lbl { color:#fff; font-weight:500; }
+	.ph { height:9px; background:#eef0f2; border-radius:4px; margin:12px 0; }
+	.notice { display:flex; gap:10px; align-items:center; background:#ebf7ef; border:1px solid #b9e2c6; color:#1e5631; border-radius:8px; padding:9px 14px; margin:18px 0 -4px; font-size:13px; }
+	.notice-ic { flex:none; width:18px; height:18px; border-radius:50%; background:#28a745; color:#fff; display:flex; align-items:center; justify-content:center; }
+	.notice .linkbtn { margin-left:auto; white-space:nowrap; padding-left:8px; }
+	.footer { color:#6c757d; font-size:13px; text-align:center; padding:8px 0 4px; }
+	.footer a { color:var(--accent); }
+	.empty { text-align:center; padding:44px 16px; border:1px dashed #ced4da; border-radius:10px; margin:20px 0 8px; }
+	.empty-ic { width:44px; height:44px; border-radius:50%; background:#f1f3f5; color:#adb5bd; display:inline-flex; align-items:center; justify-content:center; margin-bottom:10px; }
+	.empty-t { font-weight:700; color:#343a40; }
+	.empty-d { font-size:13px; color:#6c757d; margin:4px 0 14px; }
+
+	.lv { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:20px; padding:20px 0 8px; }
+	.lv-user { font-weight:bold; margin-bottom:10px; display:flex; align-items:center; gap:2px; }
+	.lv-user .badge { margin-left:auto; }
+	.lv-issue { border:1px solid #eee; border-radius:5px; padding:4px 10px; margin-bottom:3px; font-size:14px; overflow:hidden; }
+	.lv-issue .r { float:right; display:inline-flex; gap:4px; align-items:center; margin-left:6px; }
+	.lv-issue .r a { color:var(--accent); }
+	.lv-col--new { border:1px dashed #adc8e6; border-radius:8px; padding:8px; margin:-8px; background:#fafcff; }
+
+	/* ---------- Zustände ---------- */
+	.states { display:grid; gap:36px; }
+	.state h3 { font-size:15px; font-weight:700; margin:0 0 2px; color:#1b2733; }
+	.state p { font-size:13px; color:#6c757d; margin:0 0 10px; }
+	.state .issue { min-height:0; }
+	.room { min-height:450px; }
+	.is-static, .is-static * { cursor:default !important; }
+
+	/* ---------- Logik ---------- */
+	.cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap:24px; align-items:start; }
+	.table-wrap { overflow-x:auto; border-radius:8px; }
+	.rules { width:100%; border-collapse:collapse; background:#fff; font-size:14px; }
+	.rules th, .rules td { padding:10px 14px; border-bottom:1px solid #eef0f2; vertical-align:top; }
+	.rules th { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#868e96; background:#f8f9fa; }
+	.rules td:first-child { color:#1b2733; font-weight:600; width:40%; }
+	.rules td { color:#495057; }
+	.rules code { font-size:12px; color:#c7254e; background:#f9f2f4; padding:1px 4px; border-radius:3px; }
+	pre.code { background:#1f2328; color:#e6edf3; border-radius:8px; padding:16px; font-size:12.5px; line-height:1.55; overflow-x:auto; margin:0; }
+	pre.code .c { color:#8b949e; }
+	pre.code .k { color:#ff7b72; }
+	pre.code .s { color:#a5d6ff; }
+	.side-note { font-size:13px; color:#6c757d; margin-top:10px; }
+	.qa { background:#fff; border-radius:8px; font-size:14px; }
+	.qa td { color:#495057; }
+	.qa td:first-child { width:40%; font-weight:400; color:#495057; }
+	.qa td:last-child { color:#1b2733; font-weight:600; }
+	.open-q { background:#fff; border-radius:8px; padding:14px 18px 6px 40px; font-size:14px; color:#495057; margin-top:16px; }
+	.open-q li { margin-bottom:8px; }
+	.open-q b { color:#1b2733; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+	<header>
+		<div class="eyebrow">GitLab Triage · Design-Entwurf · Dezember 2026 · v3</div>
+		<h1>Neues Filter-UI</h1>
+		<p class="lede">Milestone, Status und Assignee frei kombinierbar, aufklappbar dort, wo heute das Filter-Select sitzt. Gefiltert wird komplett im Browser, und der Filter gilt auch für die Listenansicht. Nur Design, noch nicht umgesetzt.</p>
+		<div class="goals">
+			<div class="goal"><b>Status frei kombinieren</b><span>New, Ready, Next Release – in jeder Kombination.</span></div>
+			<div class="goal"><b>Nur unassigned</b><span>Ein Klick, kombinierbar mit allen anderen Filtern.</span></div>
+			<div class="goal"><b>Milestone als Filter</b><span>Mehrere Milestones gleichzeitig, ohne Server-Anfrage.</span></div>
+			<div class="goal"><b>Überall gleich</b><span>Triage, Suche, Liste und Print teilen einen Filter.</span></div>
+			<div class="goal"><b>Erweiterbar</b><span>Neuer Filter = eine Definition, kein UI-Umbau.</span></div>
+		</div>
+		<div class="today">
+			<span class="today-tag">Heute</span>
+			<span>Target Milestone: <select disabled><option>2026.12</option></select></span>
+			<span>Filter: <select disabled><option>NEXT</option></select></span>
+			<span class="today-note">Drei feste Varianten (All · NEXT · READY &amp; NEXT), kein Assignee-Filter, keine Wirkung in der Liste. Das Target Milestone lädt die Issues neu vom Server und ist gleichzeitig das Ziel beim Zuweisen.</span>
+		</div>
+	</header>
+
+	<section>
+		<h2>1 · Triage-Ansicht</h2>
+		<p class="hint">Interaktiv: Klick auf den Filter-Button öffnet das Panel, Änderungen wirken sofort. Schliessen mit „Fertig“, Klick daneben oder Esc. Blättern mit Zurück/Weiter oder ← →. Tipp: „Unassigned“ aktivieren, Panel schliessen und das Issue jemandem zuweisen.</p>
+		<div class="frame">
+			<div class="frame-bar"><i></i><i></i><i></i><span>localhost · gitlab-triage</span></div>
+			<div id="triage" class="app"></div>
+		</div>
+		<ol class="decisions">
+			<li><b>Am bisherigen Ort, aufklappbar.</b> Der Filter-Button ersetzt das Filter-Select neben Target Milestone. Zugeklappt zeigt er die aktive Auswahl und die Trefferzahl.</li>
+			<li><b>Änderungen wirken sofort.</b> Trefferzahl und Issue dahinter aktualisieren sich live, ohne „Anwenden“-Schritt.</li>
+			<li><b>Drei Gruppen: Milestone · Status · Assignee.</b> Innerhalb einer Gruppe ODER, zwischen Gruppen UND. Leere Gruppe = keine Einschränkung.</li>
+			<li><b>Status: New, Ready, Next Release.</b> Feste Auswahl, auch wenn ein Status gerade 0 Treffer hat.</li>
+			<li><b>Zahlen auf den Chips</b> zeigen, wie viele Issues dazukämen – man sieht vor dem Klick, ob es sich lohnt.</li>
+			<li><b>Alles im Browser.</b> Alle offenen Issues werden einmal geladen, gefiltert wird lokal. Target Milestone löst keinen Reload mehr aus und bestimmt nur noch das Ziel beim Zuweisen.</li>
+			<li><b>Start wie heute: Next Release.</b> Kein Milestone-Filter voreingestellt, nichts wird gespeichert. „Zurücksetzen“ leert alles und zeigt dann alle Issues.</li>
+			<li><b>„Weitere“ für optionale Filter.</b> Label ist das Beispiel. × neben dem Gruppennamen entfernt die Gruppe wieder.</li>
+			<li><b>Ein Filter für alle Ansichten.</b> Triage, Suche, Liste und Print lesen denselben Zustand aus dem Store.</li>
+			<li><b>Nach dem Zuweisen automatisch weiter,</b> wenn das Issue nicht mehr zum Filter passt. Ein Hinweis mit „Rückgängig“ bleibt bis zur nächsten Aktion stehen.</li>
+		</ol>
+	</section>
+
+	<section>
+		<h2>2 · Zustände</h2>
+		<div class="states">
+			<div class="state">
+				<h3>Filter aufgeklappt</h3>
+				<p>Startzustand: Status „Next Release“. Das Panel überlagert die Seite, der Inhalt dahinter bleibt sichtbar.</p>
+				<div class="frame"><div id="s-open" class="app room is-static"></div></div>
+			</div>
+			<div class="state">
+				<h3>Weiterer Filter hinzugefügt</h3>
+				<p>Über „Weitere → + Label“ kommt eine neue Gruppe dazu. Zugeklappt fasst der Button die ganze Auswahl zusammen und kürzt mit „…“, der volle Text steht im Tooltip.</p>
+				<div class="frame"><div id="s-added" class="app room is-static"></div></div>
+			</div>
+			<div class="state">
+				<h3>Keine Treffer</h3>
+				<p>Statt einer leeren Seite: welche Filter greifen und ein Weg zurück.</p>
+				<div class="frame"><div id="s-empty" class="app is-static"></div></div>
+			</div>
+			<div class="state">
+				<h3>Nach dem Zuweisen</h3>
+				<p>Filter „Ready + Unassigned“. #426 wurde Anna zugewiesen, passt nicht mehr und ist ausgeblendet. Die Ansicht ist automatisch zum nächsten Issue gesprungen.</p>
+				<div class="frame"><div id="s-next" class="app is-static"></div></div>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>3 · Listenansicht</h2>
+		<p class="hint">Gleicher Button, gleicher Zustand wie oben – was du in der Triage-Ansicht filterst, gilt hier auch. Neu ist die Spalte „Unassigned“. Sie erscheint nur, wenn es unassigned Treffer gibt, damit der Filter „Unassigned“ nicht zu einer leeren Liste führt.</p>
+		<div class="frame">
+			<div class="frame-bar"><i></i><i></i><i></i><span>localhost · gitlab-triage · Show List</span></div>
+			<div id="listview" class="app"></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>4 · Logik &amp; Erweiterbarkeit</h2>
+		<div class="cols">
+			<div class="table-wrap">
+				<table class="rules">
+					<thead><tr><th>Regel</th><th>Beispiel</th></tr></thead>
+					<tbody>
+						<tr><td>Innerhalb einer Gruppe: ODER</td><td>Ready + Next Release → Status ist Ready <i>oder</i> Next Release</td></tr>
+						<tr><td>Zwischen Gruppen: UND</td><td>… + Unassigned → und niemandem zugewiesen</td></tr>
+						<tr><td>Gruppe ohne Auswahl filtert nicht</td><td>Milestone leer → alle Milestones inkl. ohne</td></tr>
+						<tr><td>Zahl am Chip</td><td>Treffer mit dieser Option unter den <i>anderen</i> aktiven Gruppen</td></tr>
+						<tr><td>Filtern nur im Browser</td><td><code>/graphql/issues</code> einmal ohne <code>?milestone=</code> laden. Neu laden nur über „Reload All“</td></tr>
+						<tr><td>Start</td><td>Status = Next Release, sonst leer (wie heute). Kein Speichern über Reload hinweg</td></tr>
+						<tr><td>Zurücksetzen</td><td>alle Gruppen leer → Button zeigt „Alle“</td></tr>
+						<tr><td>Navigation über iid statt Index</td><td>Filterwechsel: aktuelles Issue bleibt, wenn es passt, sonst springt die Ansicht zum ersten Treffer</td></tr>
+						<tr><td>Issue passt nach Zuweisen nicht mehr</td><td>automatisch zum nächsten Treffer, Hinweis mit „Rückgängig“</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<div>
+<pre class="code"><span class="c">// Ein Filter = eine Definition. Panel, Button-Text</span>
+<span class="c">// und Zähler entstehen daraus.</span>
+<span class="k">export const</span> assigneeFilter: FilterDefinition = {
+  id: <span class="s">'assignee'</span>,
+  label: <span class="s">'Assignee'</span>,
+  pinned: <span class="k">true</span>,       <span class="c">// false → unter „Weitere“</span>
+  options: () =&gt; [{ value: <span class="s">'none'</span>, label: <span class="s">'Unassigned'</span> }],
+  matches: (issue, value) =&gt;
+    value === <span class="s">'none'</span>
+      ? issue.assignees.nodes.length === 0
+      : issue.assignees.nodes.some(a =&gt; idFromGid(a.id) === +value),
+};
+
+<span class="k">export const</span> FILTERS = [
+  milestoneFilter, statusFilter, assigneeFilter,
+  <span class="c">// labelFilter, weightFilter, …</span>
+];</pre>
+				<p class="side-note">Datenmodell, Komponenten und betroffene Dateien: <a href="filter-konzept.md">filter-konzept.md</a></p>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>5 · Entscheidungen</h2>
+		<div class="table-wrap">
+			<table class="rules qa">
+				<thead><tr><th>Frage</th><th>Entschieden</th></tr></thead>
+				<tbody>
+					<tr><td>Welche Status als Chips?</td><td>New, Ready, Next Release</td></tr>
+					<tr><td>Startzustand?</td><td>Wie heute: Next Release, nichts gespeichert</td></tr>
+					<tr><td>Wo steht Target Milestone?</td><td>In der Kopfzeile, wie heute</td></tr>
+					<tr><td>Milestone-Filter voreingestellt / folgt Target?</td><td>Nein, beides nicht</td></tr>
+					<tr><td>Filter in der Listenansicht?</td><td>Ja, mit Spalte „Unassigned“</td></tr>
+					<tr><td>Nach dem Zuweisen?</td><td>Automatisch weiter, aber nur wenn das Issue aus dem Filter fällt. Sonst bleibt die Ansicht stehen</td></tr>
+					<tr><td>Tastenkürzel?</td><td>Nein</td></tr>
+					<tr><td>Mobile-Variante?</td><td>Nein, nur Desktop</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+</div>
+
+<script>
+	// ---------- Icons ----------
+	const CHECK = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 6.3l2.3 2.2 4.7-4.9" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	const CARET = '<svg class="caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	const FUNNEL = '<svg class="ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 2.5h13L9.5 8.6v4.4l-3 1.5V8.6z" fill="currentColor"/></svg>';
+	const FUNNEL_BIG = FUNNEL.replace(/"14"/g, '"20"').replace('class="ic"', '');
+
+	// ---------- Beispieldaten ----------
+	const NONE = '__none';
+	const MILESTONES = ['2027.01', '2026.12'];        // aktive Milestones, absteigend wie /milestones
+	const USERS = [
+		{ id: 1, name: 'Anna Keller',   ini: 'AK', color: '#e8590c' },
+		{ id: 2, name: 'Marco Brunner', ini: 'MB', color: '#1c7ed6' },
+		{ id: 3, name: 'Lea Graf',      ini: 'LG', color: '#2f9e44' },
+		{ id: 4, name: 'Jonas Meier',   ini: 'JM', color: '#9c36b5' },
+	];
+	const STATUS_OPTIONS = ['New', 'Ready', 'Next Release'];   // feste Auswahl
+	const STATUS_COLORS = { 'New': '#737278', 'Ready': '#1f75cb', 'Next Release': '#28a745', 'In progress': '#e67700' };
+	const LABEL_COLORS = { 'Prio 1': '#c92a2a', 'Prio 2': '#e8590c', 'Bug': '#d6336c', 'Feature': '#5f3dc4' };
+	const LABEL_ORDER = ['Prio 1', 'Prio 2', 'Bug', 'Feature'];
+	const PRIO = ['Prio 1', 'Prio 2', 'Prio 3'];
+
+	const ISSUES = [
+		{ iid: 412, title: 'Export als CSV bricht bei Umlauten ab',              status: 'Ready',        assignee: 0, milestone: null,      weight: 2,    labels: ['Bug', 'Prio 1'] },
+		{ iid: 415, title: 'Login-Redirect nach Session-Timeout geht verloren',  status: 'Next Release', assignee: 1, milestone: '2026.12', weight: 3,    labels: ['Bug'] },
+		{ iid: 418, title: 'Dashboard lädt beim Tab-Wechsel doppelt',            status: 'Ready',        assignee: 2, milestone: '2026.12', weight: 1,    labels: ['Bug'] },
+		{ iid: 421, title: 'Druckansicht: lange Labels werden abgeschnitten',    status: 'Next Release', assignee: 0, milestone: null,      weight: 1,    labels: ['Prio 2'] },
+		{ iid: 423, title: 'Benachrichtigungs-Mails ohne Absendername',          status: 'New',          assignee: 0, milestone: null,      weight: null, labels: ['Bug'] },
+		{ iid: 426, title: 'Suche soll Gross-/Kleinschreibung ignorieren',       status: 'Ready',        assignee: 0, milestone: null,      weight: 2,    labels: ['Feature'] },
+		{ iid: 427, title: 'Milestone-Auswahl merkt sich die letzte Wahl nicht', status: 'Next Release', assignee: 3, milestone: '2026.12', weight: 2,    labels: ['Feature', 'Prio 2'] },
+		{ iid: 430, title: 'API-Timeout bei grossen Projekten',                  status: 'In progress',  assignee: 4, milestone: '2026.12', weight: 5,    labels: ['Bug', 'Prio 1'] },
+		{ iid: 431, title: 'Avatar-URLs bei Self-hosted-Instanzen relativ',      status: 'Ready',        assignee: 3, milestone: '2027.01', weight: 1,    labels: ['Bug'] },
+		{ iid: 434, title: 'Weight in der Listenansicht anzeigen',               status: 'New',          assignee: 0, milestone: null,      weight: 1,    labels: ['Feature'] },
+		{ iid: 436, title: 'Sortierung nach Weight umkehrbar machen',            status: 'Next Release', assignee: 0, milestone: null,      weight: 1,    labels: ['Feature'] },
+		{ iid: 438, title: 'Geschlossene Issues optional ausblenden',            status: 'Ready',        assignee: 0, milestone: null,      weight: 2,    labels: ['Feature', 'Prio 1'] },
+		{ iid: 440, title: 'Labels beim Update als Array senden',                status: 'Next Release', assignee: 2, milestone: '2026.12', weight: 1,    labels: ['Bug'] },
+		{ iid: 441, title: 'Kopfzeile bricht bei schmalen Fenstern um',          status: 'New',          assignee: 1, milestone: '2027.01', weight: 3,    labels: ['Bug'] },
+		{ iid: 443, title: 'Bilder in Markdown ohne Domain-Präfix',              status: 'Ready',        assignee: 4, milestone: '2027.01', weight: 2,    labels: ['Bug', 'Prio 2'] },
+		{ iid: 445, title: 'Pfeiltasten im Suchfeld nicht abfangen',             status: null,           assignee: 0, milestone: null,      weight: 1,    labels: ['Bug'] },
+	];
+	const BASE = JSON.parse(JSON.stringify(ISSUES)); // unveränderte Kopie für die statischen Zustände
+	let target = '2026.12';
+
+	// ---------- Filter-Registry (so wie sie in der App aussehen soll) ----------
+	const FILTERS = [
+		{
+			id: 'milestone', label: 'Milestone', pinned: true,
+			options: () => [
+				...MILESTONES.map(m => ({ value: m, label: m, tag: m === target ? 'Target' : '' })),
+				{ value: NONE, label: 'Ohne Milestone' },
+			],
+			matches: (issue, v) => (issue.milestone || NONE) === v,
+		},
+		{
+			id: 'status', label: 'Status', pinned: true,
+			options: () => STATUS_OPTIONS.map(s => ({ value: s, label: s, color: STATUS_COLORS[s] })),
+			matches: (issue, v) => issue.status === v,
+		},
+		{
+			id: 'assignee', label: 'Assignee', pinned: true,
+			options: () => [{ value: 'none', label: 'Unassigned', color: '#495057' }],
+			matches: (issue, v) => v === 'none' ? !issue.assignee : issue.assignee === +v,
+		},
+		{
+			id: 'label', label: 'Label', pinned: false,
+			options(issues) {
+				const present = new Set(issues.flatMap(i => i.labels));
+				return LABEL_ORDER.filter(l => present.has(l)).map(l => ({ value: l, label: l, color: LABEL_COLORS[l] }));
+			},
+			matches: (issue, v) => issue.labels.includes(v),
+		},
+	];
+	const FUTURE = ['Weight', 'Autor', 'Erstellt vor …'];
+
+	// ---------- Filter-Logik ----------
+	const activeDefs = state => FILTERS.filter(f => f.pinned || state[f.id] !== undefined);
+	function matches(issue, state, exceptId) {
+		return activeDefs(state).every(f => {
+			if (f.id === exceptId) return true;
+			const sel = state[f.id] || [];
+			return sel.length === 0 || sel.some(v => f.matches(issue, v));
+		});
+	}
+	const apply = (issues, state) => issues.filter(i => matches(i, state));
+	const facet = (issues, state, f, v) => issues.filter(i => matches(i, state, f.id) && f.matches(i, v)).length;
+	const START = () => ({ milestone: [], status: ['Next Release'], assignee: [] });  // wie heute: "NEXT"
+	const EMPTY = () => ({ milestone: [], status: [], assignee: [] });               // Zurücksetzen
+	const selected = state => activeDefs(state).filter(f => (state[f.id] || []).length);
+	const isEmpty = state => selected(state).length === 0 && FILTERS.every(f => f.pinned || state[f.id] === undefined);
+	function toggle(state, g, v) {
+		const sel = state[g] || [];
+		state[g] = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v];
+	}
+	function optionLabel(f, v, issues) {
+		const o = f.options(issues).find(x => x.value === v);
+		return o ? o.label : v;
+	}
+	// Auswahl in Optionsreihenfolge, nicht in Klick-Reihenfolge
+	const groupText = (f, state, issues, sep) => f.options(issues).filter(o => state[f.id].includes(o.value)).map(o => o.label).join(sep);
+	const failing = (issue, state, issues) => selected(state).filter(f => !state[f.id].some(v => f.matches(issue, v))).map(f => `${f.label}: ${groupText(f, state, issues, ' / ')}`);
+	const describe = (state, issues) => selected(state).map(f => `${f.label}: ${groupText(f, state, issues, ' / ')}`).join(' · ');
+	function summary(state, issues) {
+		const parts = selected(state).map(f => groupText(f, state, issues, ', '));
+		return parts.length ? parts.join(' · ') : 'Alle';
+	}
+
+	// ---------- Rendering: Filter-Button + Panel ----------
+	function chip(f, opt, state, issues) {
+		const on = (state[f.id] || []).includes(opt.value);
+		const n = facet(issues, state, f, opt.value);
+		return `<button type="button" class="fchip${on ? ' on' : ''}${!n && !on ? ' zero' : ''}" style="--c:${opt.color || '#343a40'}" data-g="${f.id}" data-v="${opt.value}" aria-pressed="${on}"><span class="mark">${on ? CHECK : ''}</span>${opt.label}${opt.tag ? `<span class="tag">${opt.tag}</span>` : ''}<span class="n">${n}</span></button>`;
+	}
+	function renderPanel(state, issues) {
+		const rows = activeDefs(state).map(f => {
+			const x = f.pinned ? '' : `<button type="button" class="fgroup-x" data-remove="${f.id}" title="Filter entfernen" aria-label="${f.label}-Filter entfernen">×</button>`;
+			return `<div class="frow"><div class="frow-label">${f.label}${x}</div><div class="frow-chips">${f.options(issues).map(o => chip(f, o, state, issues)).join('')}</div></div>`;
+		}).join('');
+		const addable = FILTERS.filter(f => !f.pinned && state[f.id] === undefined);
+		const more = `<div class="frow"><div class="frow-label">Weitere</div><div class="frow-chips">${addable.map(f => `<button type="button" class="fchip fchip-more" data-add="${f.id}">+ ${f.label}</button>`).join('')}${FUTURE.map(n => `<span class="fchip fchip-more is-disabled">+ ${n} <span class="tag tag-muted">später</span></span>`).join('')}</div></div>`;
+		const shown = apply(issues, state).length;
+		return `<div class="fpanel" role="dialog" aria-label="Filter">
+			<div class="fpanel-head"><b>Filter</b>${isEmpty(state) ? '' : '<button type="button" class="linkbtn" data-reset>Zurücksetzen</button>'}</div>
+			<div class="fpanel-body">${rows}${more}</div>
+			<div class="fpanel-foot"><span><b>${shown}</b> von ${issues.length} Issues</span><button type="button" class="btn btn-sm btn-primary px-3" data-close>Fertig</button></div>
+		</div>`;
+	}
+	function renderFilter(state, issues, open, where) {
+		const shown = apply(issues, state).length;
+		const sum = summary(state, issues);
+		return `<div class="fwrap"><button type="button" class="fbtn${isEmpty(state) ? '' : ' is-active'}" data-panel="${where}" aria-expanded="${open}" title="Filter: ${sum} – ${shown} von ${issues.length} Issues">${FUNNEL}<span class="sum">${sum}</span><span class="n">${shown}</span>${CARET}</button>${open ? renderPanel(state, issues) : ''}</div>`;
+	}
+
+	// ---------- Rendering: App-Rahmen ----------
+	const av = u => `<span class="av" style="background:${u.color}">${u.ini}</span>`;
+	const targetSelect = () => `<select class="form-control" data-target aria-label="Target Milestone">${MILESTONES.map(m => `<option${m === target ? ' selected' : ''}>${m}</option>`).join('')}</select>`;
+	function renderActions(issue, issues) {
+		const counts = {};
+		issues.forEach(i => { if (i.assignee && i.milestone === target) counts[i.assignee] = (counts[i.assignee] || 0) + 1; });
+		const cur = issue ? issue.assignee : null;
+		const users = USERS.map(u => `<button type="button" class="btn ${cur === u.id ? 'btn-primary' : 'btn-outline-primary'}" data-assign="${u.id}">${av(u)}${u.name}${counts[u.id] ? ` <span class="badge badge-light">${counts[u.id]}</span>` : ''}</button>`).join('');
+		return `<div class="actions">${users}<button type="button" class="btn ${cur === 0 ? 'btn-secondary' : 'btn-outline-secondary'}" data-assign="0">Unassigned</button><button type="button" class="btn btn-outline-danger">Close</button></div>`;
+	}
+	function renderNotice(n, canUndo) {
+		if (!n) return '';
+		const what = n.name ? `#${n.iid} an ${n.name} zugewiesen.` : `Zuweisung von #${n.iid} entfernt.`;
+		return `<div class="notice" role="status"><span class="notice-ic">${CHECK}</span><div><b>${what}</b> Passt nicht mehr zum Filter (${n.reasons.join(', ')}) und ist ausgeblendet.</div>${canUndo ? '<button type="button" class="linkbtn" data-undo>Rückgängig</button>' : ''}</div>`;
+	}
+	function renderIssue(issue) {
+		const pill = issue.status ? `<span class="st-pill${issue.status === 'Next Release' ? ' active' : ''}" style="--c:${STATUS_COLORS[issue.status]}">${issue.status}</span>` : '';
+		const labels = issue.labels.map(l => `<span class="badge badge-pill badge-lbl" style="background:${LABEL_COLORS[l]}">${l}</span>`).join(' ');
+		return `<div class="issue">${pill}<h3>${issue.title}</h3>
+			<div class="mb-1"><a href="#" onclick="return false">Open #${issue.iid} in Gitlab</a> ${labels}</div>
+			<div class="text-muted">Milestone: ${issue.milestone ? `<b>${issue.milestone}</b>` : `<a href="#" onclick="return false">Set Milestone ${target}</a>`}</div>
+			<div class="text-muted">Weight: ${issue.weight != null ? `<b>🕑 ${issue.weight}</b>` : ''}</div>
+			<hr><div class="ph" style="width:94%"></div><div class="ph" style="width:86%"></div><div class="ph" style="width:58%"></div></div>`;
+	}
+	function renderEmpty(state, issues) {
+		return `<div class="empty"><div class="empty-ic">${FUNNEL_BIG}</div><div class="empty-t">Keine Issues für diese Filter</div><div class="empty-d">${describe(state, issues)}</div><button type="button" class="btn btn-sm btn-outline-primary" data-reset>Filter zurücksetzen</button></div>`;
+	}
+	const FOOTER_LINKS = '<a>Reload All</a> · <a>Reload Issue</a> · <a>Print</a> · Sort by: <a>Age</a> <a>Weight</a> <a>Random</a>';
+
+	function renderTriageView(v) {
+		const list = apply(v.issues, v.state);
+		const idx = list.findIndex(i => i.iid === v.cur);
+		const issue = list[idx];
+		return `<div class="hdr">
+				<button type="button" class="btn btn-outline-secondary" data-nav="-1">Zurück</button>
+				<div class="hdr-mid"><span class="text-nowrap">Target Milestone:</span>${targetSelect()}${renderFilter(v.state, v.issues, v.open, 'triage')}<button type="button" class="btn btn-outline-secondary">Show List</button><button type="button" class="btn btn-outline-secondary" aria-label="Suche">🔍</button></div>
+				<button type="button" class="btn btn-outline-secondary" data-nav="1">Weiter</button>
+			</div>
+			${renderActions(issue, v.issues)}
+			${renderNotice(v.notice, v.canUndo)}
+			${issue ? renderIssue(issue) : renderEmpty(v.state, v.issues)}
+			<div class="footer">${issue ? `Issue ${idx + 1} von ${list.length}` : 'Keine Issues'} · ${FOOTER_LINKS}</div>`;
+	}
+
+	function renderListView(state, issues, open) {
+		const list = apply(issues, state);
+		const item = i => `<div class="lv-issue"><span class="r">${i.labels.filter(l => PRIO.includes(l)).map(l => `<span class="badge badge-lbl" style="background:${LABEL_COLORS[l]}">${l}</span>`).join('')}${i.weight != null ? `<span class="badge badge-secondary">${i.weight}</span>` : ''}${i.assignee ? '<a>✕</a>' : ''}</span><a href="#" onclick="return false">#${i.iid}</a> ${i.title}</div>`;
+		const cols = USERS.map(u => ({ u, items: list.filter(i => i.assignee === u.id) })).filter(c => c.items.length)
+			.map(c => `<div><div class="lv-user">${av(c.u)}${c.u.name}<span class="badge badge-primary">${c.items.length}</span></div>${c.items.map(item).join('')}</div>`);
+		const un = list.filter(i => !i.assignee);
+		if (un.length) cols.push(`<div class="lv-col--new"><div class="lv-user">Unassigned <span class="tag ml-1">neu</span><span class="badge badge-secondary">${un.length}</span></div>${un.map(item).join('')}</div>`);
+		return `<div class="hdr hdr-center">${renderFilter(state, issues, open, 'list')}<button type="button" class="btn btn-outline-secondary">Show Issues</button></div>
+			${cols.length ? `<div class="lv">${cols.join('')}</div>` : renderEmpty(state, issues)}
+			<div class="footer">Sort by: <a>Age</a> <a>Weight</a></div>`;
+	}
+
+	// ---------- Interaktive Demo ----------
+	const demo = { f: START(), cur: null, panel: null, notice: null };
+	function ensureCur() {
+		const list = apply(ISSUES, demo.f);
+		if (!list.some(i => i.iid === demo.cur)) demo.cur = list.length ? list[0].iid : null;
+	}
+	function afterFilter() { demo.notice = null; ensureCur(); }
+	function nav(d) {
+		const list = apply(ISSUES, demo.f);
+		const next = list[list.findIndex(i => i.iid === demo.cur) + d];
+		if (!next) return;
+		demo.cur = next.iid; demo.notice = null; renderAll();
+	}
+	function assign(uid) {
+		const before = apply(ISSUES, demo.f);
+		const idx = before.findIndex(i => i.iid === demo.cur);
+		const issue = before[idx];
+		if (!issue) return;
+		const prev = { assignee: issue.assignee, milestone: issue.milestone };
+		if (uid === 0 || issue.assignee === uid) { issue.assignee = 0; issue.milestone = null; }  // wie assignIssue(0)
+		else { issue.assignee = uid; issue.milestone = target; }
+		demo.notice = null;
+		if (!matches(issue, demo.f)) {
+			// passt nicht mehr → automatisch zum nächsten Treffer (sonst zum vorherigen)
+			const after = apply(ISSUES, demo.f);
+			const next = before.slice(idx + 1).find(i => after.includes(i)) || before.slice(0, idx).reverse().find(i => after.includes(i));
+			demo.cur = next ? next.iid : null;
+			const u = USERS.find(x => x.id === issue.assignee);
+			demo.notice = { iid: issue.iid, prev, name: u ? u.name : null, reasons: failing(issue, demo.f, ISSUES) };
+		}
+	}
+	function undo() {
+		const n = demo.notice; if (!n) return;
+		Object.assign(ISSUES.find(i => i.iid === n.iid), n.prev);
+		demo.cur = n.iid; demo.notice = null;
+	}
+
+	const triage = document.getElementById('triage');
+	const listview = document.getElementById('listview');
+	function renderAll() {
+		triage.innerHTML = renderTriageView({ state: demo.f, issues: ISSUES, cur: demo.cur, open: demo.panel === 'triage', notice: demo.notice, canUndo: true });
+		listview.innerHTML = renderListView(demo.f, ISSUES, demo.panel === 'list');
+	}
+
+	function handle(e) {
+		const t = e.target.closest('button');
+		if (!t) return;
+		const d = t.dataset;
+		if (d.panel) { demo.panel = demo.panel === d.panel ? null : d.panel; return renderAll(); }
+		if (d.close !== undefined) { demo.panel = null; return renderAll(); }
+		if (d.g) { toggle(demo.f, d.g, d.v); afterFilter(); return renderAll(); }
+		if (d.add) { demo.f[d.add] = []; afterFilter(); return renderAll(); }
+		if (d.remove) { delete demo.f[d.remove]; afterFilter(); return renderAll(); }
+		if (d.reset !== undefined) { demo.f = EMPTY(); afterFilter(); return renderAll(); }
+		if (d.nav) return nav(+d.nav);
+		if (d.assign !== undefined) { assign(+d.assign); return renderAll(); }
+		if (d.undo !== undefined) { undo(); return renderAll(); }
+	}
+	triage.addEventListener('click', handle);
+	listview.addEventListener('click', handle);
+	// Target Milestone: nur Ziel beim Zuweisen, kein Reload, kein Einfluss auf den Filter
+	triage.addEventListener('change', e => { if (e.target.matches('[data-target]')) { target = e.target.value; renderAll(); } });
+	// Klick ausserhalb schliesst das Panel. composedPath, weil das geklickte Element nach dem Re-Render nicht mehr im DOM ist.
+	document.addEventListener('click', e => {
+		if (!demo.panel) return;
+		const inside = e.composedPath().some(el => el.classList && (el.classList.contains('fpanel') || el.classList.contains('fbtn')));
+		if (!inside) { demo.panel = null; renderAll(); }
+	});
+	document.addEventListener('keyup', e => {
+		if (e.key === 'Escape' && demo.panel) { demo.panel = null; return renderAll(); }
+		if (e.target.matches('input, select, textarea') || demo.panel) return;
+		if (e.key === 'ArrowLeft') nav(-1);
+		if (e.key === 'ArrowRight') nav(1);
+	});
+
+	ensureCur();
+	renderAll();
+
+	// ---------- Statische Zustände ----------
+	const st = (id, html) => { document.getElementById(id).innerHTML = html; };
+	const first = (issues, state) => (apply(issues, state)[0] || {}).iid;
+
+	const openState = START();
+	st('s-open', renderTriageView({ state: openState, issues: BASE, cur: first(BASE, openState), open: true }));
+
+	const addedState = { milestone: ['2026.12', NONE], status: ['Ready', 'Next Release'], assignee: ['none'], label: ['Prio 1'] };
+	st('s-added', renderTriageView({ state: addedState, issues: BASE, cur: first(BASE, addedState), open: true }));
+
+	const emptyState = { milestone: [], status: ['New'], assignee: [], label: ['Prio 1'] };
+	st('s-empty', renderTriageView({ state: emptyState, issues: BASE, cur: null, open: false }));
+
+	const nextIssues = JSON.parse(JSON.stringify(BASE));
+	Object.assign(nextIssues.find(i => i.iid === 426), { assignee: 1, milestone: '2026.12' });
+	const nextState = { milestone: [], status: ['Ready'], assignee: ['none'] };
+	st('s-next', renderTriageView({ state: nextState, issues: nextIssues, cur: 438, open: false, canUndo: true,
+		notice: { iid: 426, name: 'Anna Keller', reasons: ['Assignee: Unassigned'] } }));
+</script>
+</body>
+</html>

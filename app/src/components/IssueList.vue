@@ -1,30 +1,29 @@
 <template>
 	<div class="issue-list">
+		<div v-if="columns.length === 0" class="text-center text-muted py-5">
+			Keine Issues für diese Filter.
+		</div>
 		<div class="row">
-			<template v-for="user in users">
-				<div class="col" v-if="hasIssues(user.id)" :key="user.id">
-					<div class="username">
-						<img :src="user.avatar_url" class="avatar"/>
-						{{user.name}}
-						<span v-if="issueCountPerPerson[user.id]" class="badge badge-primary float-right">{{issueCountPerPerson[user.id]}}</span>
-					</div>
-					<div class="list">
-						<template v-for="(issue, index) in issues">
-							<div class="issue" v-if="issue.assignees.nodes && issue.assignees.nodes.length > 0 && idFromGid(issue.assignees.nodes[0].id) === user.id" :key="issue.iid">
-								<span v-if="project">
-									<a :href="project.web_url + '/issues/' + issue.iid" target="_blank">
-										#{{issue.iid}}
-									</a>
-								</span>
-								<a @click="unassignIssue(index)" class="float-right">&#10005;</a>
-								<span class="badge badge-secondary float-right mr-1">{{issue.weight}}</span>
-								<span v-for="label in prioLabels(issue)" :key="label.title" class="badge float-right mr-1 prio" :style="{backgroundColor: label.color}">{{label.title}}</span>
-								{{issue.title}}
-							</div>
-						</template>
+			<div class="col" v-for="column in columns" :key="column.key">
+				<div class="username">
+					<img v-if="column.user" :src="column.user.avatar_url" class="avatar"/>
+					{{column.title}}
+					<span class="badge float-right" :class="column.user ? 'badge-primary' : 'badge-secondary'">{{column.issues.length}}</span>
+				</div>
+				<div class="list">
+					<div class="issue" v-for="issue in column.issues" :key="issue.iid">
+						<span v-if="project">
+							<a :href="project.web_url + '/issues/' + issue.iid" target="_blank">
+								#{{issue.iid}}
+							</a>
+						</span>
+						<a v-if="column.user" @click="unassignIssue(issue)" class="float-right">&#10005;</a>
+						<span class="badge badge-secondary float-right mr-1">{{issue.weight}}</span>
+						<span v-for="label in prioLabels(issue)" :key="label.title" class="badge float-right mr-1 prio" :style="{backgroundColor: label.color}">{{label.title}}</span>
+						{{issue.title}}
 					</div>
 				</div>
-			</template>
+			</div>
 		</div>
 	</div>
 </template>
@@ -34,36 +33,46 @@
 	import axios from 'axios';
 	import useStore from '@/useStore'
 	import IIssue from '@/interfaces/IIssue';
+	import IUser from '@/interfaces/IUser';
+	import { idFromGid } from '@/utils/idFromGid';
 
-	const issues = computed(() => useStore.state.issues);
+	interface Column {
+		key: string;
+		title: string;
+		user: IUser | null;
+		issues: IIssue[];
+	}
+
+	// gleicher Filter wie in der Triage-Ansicht
+	const issues = computed(() => useStore.filteredIssues.value);
 	const users = computed(() => useStore.state.users);
 	const project = computed(() => useStore.state.project);
-	const issueCountPerPerson = computed(() => useStore.issueCountPerPerson.value);
 
 	const PRIO_LABELS = ['Prio 1', 'Prio 2', 'Prio 3'];
+
+	// Eine Spalte pro Person mit Treffern, plus "Unassigned", falls es unassigned Treffer gibt
+	const columns = computed<Column[]>(() => {
+		const result: Column[] = users.value
+			.map(user => ({
+				key: 'user-' + user.id,
+				title: user.name,
+				user,
+				issues: issues.value.filter(issue => issue.assignees?.nodes?.length > 0 && idFromGid(issue.assignees.nodes[0].id) === user.id)
+			}))
+			.filter(column => column.issues.length > 0);
+
+		const unassigned = issues.value.filter(issue => !issue.assignees?.nodes?.length);
+		if (unassigned.length > 0) {
+			result.push({ key: 'unassigned', title: 'Unassigned', user: null, issues: unassigned });
+		}
+		return result;
+	});
 
 	function prioLabels(issue: IIssue) {
 		return issue.labels?.nodes.filter(label => PRIO_LABELS.includes(label.title)) || [];
 	}
 
-	function hasIssues(userId: number): boolean {
-		return issues.value.some(issue => issue.assignees.nodes?.length > 0 && issue.assignees.nodes.some(assignee => idFromGid(assignee.id) === userId));
-	}
-
-	function idFromGid(gid: string): number {
-		// parse id from GraphQL node id string, example: "gid://gitlab/User/42"
-		let parts = gid.split('/');
-		if (parts.length > 0) {
-			let id = parseInt(parts[parts.length - 1]);
-			if (!isNaN(id)) {
-				return id;
-			}
-		}
-		return 0;
-	}
-
-	function unassignIssue(index: number) {
-		let selectedIssue = issues.value[index];
+	function unassignIssue(selectedIssue: IIssue) {
 		let postData: any = {
 			milestone: 0,
 			user: 0
